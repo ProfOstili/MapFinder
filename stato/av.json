@@ -1,0 +1,39 @@
+{
+ "versione": 1,
+ "avventura": "av",
+ "mappaAttiva": "livello1",
+ "mappe": {
+  "livello1": {
+   "rivelate": [
+    "A3",
+    "A2",
+    "A17",
+    "A18",
+    "A1",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A12",
+    "S1"
+   ],
+   "tratti": [],
+   "ultimoCambio": {
+    "A1": 1,
+    "A4": 2,
+    "A5": 3,
+    "A6": 4,
+    "A7": 5,
+    "A12": 6,
+    "S1": 7
+   },
+   "seq": 7,
+   "vista": {
+    "cx": 21.5,
+    "cy": 32.75,
+    "rot": 90
+   }
+  }
+ },
+ "aggiornato": "2026-12-06T19:30:29.970Z"
+}
