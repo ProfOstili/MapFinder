@@ -22,7 +22,7 @@ con le miniature sopra, nascondendo le aree inesplorate. Il master decide cosa r
 | Pennello | Rivela e copri, raggio regolabile. |
 | Porte segrete | Elementi separati (S1…), coperti sulla TV da una toppa di muro finché non scoperte. |
 | Muri di confine | Fanno parte di entrambe le aree e compaiono con la prima delle due rivelata. |
-| Esterno | A3 (terreno e acqua attorno al forte) visibile dall'inizio; isola nord e capanno A16 si rivelano a parte. |
+| Esterno | Tutto buio all'inizio, anche A3 (terreno e acqua attorno al forte) e le zone all'aperto come A2, A17, A18: le rivela il master. Nel pannello stanze ed esterni stanno in un'unica lista ordinata. |
 | Collegamenti | Icone "Verso A25/B1/B6" che aprono la mappa collegata. |
 | Salvataggio | `stato/<avventura>.json` sul branch orfano `stato`, via API GitHub con token fine-grained nel browser. Timer di 10 minuti che parte solo con modifiche non salvate, "Salva ora", copia locale di riserva, avviso alla chiusura, esporta/importa. Un solo stato per avventura. |
 | Aree modificate | "Salva aree" scrive `aree.json` sul branch principale (manuale). |
@@ -92,7 +92,7 @@ Coordinate in **quadretti** (0,0 = angolo in alto a sinistra della mappa), indip
 
 | Mappa | Griglia | Note |
 |---|---|---|
-| AV – Livello 1, Rovine di Pallidaluce | 44×57 | A1–A24, isola nord, S1–S3. Collegamenti verso A25 e livello 2 (B1, B6). |
+| AV – Livello 1, Rovine di Pallidaluce | 44×57 | A1–A24, isola nord, S1–S3. Tutto buio all'inizio. Collegamenti verso A25 e livello 2 (B1, B6). |
 | AV – A25, Cima della torre | 13×12 | Inserto della mappa del livello 1. |
 | AV – Livello 2, Alloggi della servitù | 34×42 | B1–B35 (B8a/B8b stanzini, B9c celle), corridoi K1–K3, porte segrete S1–S7. Tutto buio all'inizio. Collegamenti verso A21/A12 (livello 1); C1, C7, C10, C22 in attesa del livello 3. |
 

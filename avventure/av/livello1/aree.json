@@ -17,7 +17,7 @@
    "nome": "A3 – Esterno",
    "tipo": "esterno",
    "livello": 0,
-   "visibileAllInizio": true,
+   "visibileAllInizio": false,
    "poligono": [
     [
      0,
@@ -143,7 +143,7 @@
    "nome": "A2",
    "tipo": "esterno",
    "livello": 1,
-   "visibileAllInizio": true,
+   "visibileAllInizio": false,
    "poligono": [
     [
      18.9,
@@ -172,7 +172,7 @@
    "nome": "A17",
    "tipo": "esterno",
    "livello": 1,
-   "visibileAllInizio": true,
+   "visibileAllInizio": false,
    "poligono": [
     [
      4.5,
@@ -209,7 +209,7 @@
    "nome": "A18",
    "tipo": "esterno",
    "livello": 1,
-   "visibileAllInizio": true,
+   "visibileAllInizio": false,
    "poligono": [
     [
      15.8,

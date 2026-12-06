@@ -373,8 +373,8 @@ function pannelloAree(p) {
   const rivelate = new Set(sm.rivelate);
   const note = conteggiMappa(app.stato, app.def.id);
   const gruppi = [
-    ['Stanze', app.def.aree.filter((a) => a.tipo === 'stanza')],
-    ['Esterni', app.def.aree.filter((a) => a.tipo === 'esterno')],
+    // Stanze ed esterni in un'unica lista in ordine (A1, A2, A3 … A17, A18 …).
+    ['Aree', app.def.aree.filter((a) => a.tipo !== 'segreto')],
     ['Porte segrete', app.def.aree.filter((a) => a.tipo === 'segreto')],
   ];
   for (const [titolo, aree] of gruppi) {
