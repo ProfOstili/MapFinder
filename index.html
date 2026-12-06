@@ -24,6 +24,7 @@
     <button id="ruotaSx" title="Ruota la vista TV di 90° in senso antiorario">⟲</button>
     <button id="ruotaDx" title="Ruota la vista TV di 90° in senso orario">⟳</button>
     <button id="panoramica" class="interruttore" title="Mostra sulla TV tutta la parte esplorata (temporaneo)">Panoramica</button>
+    <button id="creaImmagine" title="Crea un'immagine della mappa esplorata con il diario di viaggio, da dare ai giocatori">📷 Immagine</button>
     <button id="apriGiocatori" title="Apre la finestra da trascinare sulla TV">Finestra giocatori</button>
     <span id="statoGiocatori" class="spia" title="Stato della finestra giocatori"></span>
   </div>
@@ -52,6 +53,17 @@
   </div>
   <input id="fileImporta" type="file" accept="application/json,.json" hidden>
   <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="dlgImmagine">
+  <h2>Immagine per i giocatori</h2>
+  <p class="nota">La mappa di questo livello con solo le zone esplorate e, a fianco, il diario delle aree rivelate. Le note lunghe sono riassunte in un elenco puntato.</p>
+  <div id="anteprimaImmagine"></div>
+  <div class="riga">
+    <button id="scaricaImmagine" class="primario">Scarica PNG</button>
+    <button id="copiaImmagine">Copia negli appunti</button>
+    <form method="dialog"><button>Chiudi</button></form>
+  </div>
 </dialog>
 
 <dialog id="dlgCalibrazione">

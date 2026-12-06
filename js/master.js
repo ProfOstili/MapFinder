@@ -11,6 +11,7 @@ import { GitHub, leggiToken, scriviToken } from './github.js';
 import { Salvataggio } from './salvataggio.js';
 import { leggiCalibrazione, scriviCalibrazione, pxPerQuadretto, limitaZoom } from './calibrazione.js';
 import { Editor } from './editor.js';
+import { creaImmagineGiocatori } from './immagine.js';
 import {
   assicuraDiario, noteArea, conteggiMappa, aggiungiNota, eliminaNota, ricordaAutore, rinominaAreaNelDiario,
   piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
@@ -897,6 +898,42 @@ $('apriGiocatori').onclick = () => {
   const f = window.open('giocatori.html', 'mapfinder-giocatori', 'popup,width=1366,height=768');
   if (!f) avviso('Il browser ha bloccato la finestra: consenti i popup per questo sito', true);
   else avviso('Trascina la nuova finestra sulla TV e premi F11 per lo schermo intero', false, 7000);
+};
+
+// Immagine per i giocatori (mappa esplorata + diario)
+let immagineCreata = null; // { blob, url, nome }
+$('creaImmagine').onclick = () => {
+  if (!app.def) return;
+  if (app.modo === 'modifica') { avviso('Esci prima dalla modifica delle aree', true); return; }
+  const tela = creaImmagineGiocatori({
+    def: app.def, immagine: app.immagine, nebbia: app.nebbia, statoMappa: statoMappa(), stato: app.stato,
+    titolo: `Diario di viaggio – ${app.mappa.nome}`,
+    sottotitolo: `${app.avventura.nome} · ${dataLeggibile(oggi())}`,
+  });
+  tela.toBlob((blob) => {
+    if (!blob) { avviso('Non sono riuscito a creare l\'immagine', true); return; }
+    if (immagineCreata) URL.revokeObjectURL(immagineCreata.url);
+    immagineCreata = { blob, url: URL.createObjectURL(blob), nome: `diario-${app.avventura.id}-${app.def.id}-${oggi()}.png` };
+    const img = document.createElement('img');
+    img.src = immagineCreata.url;
+    img.alt = 'Anteprima dell\'immagine per i giocatori';
+    $('anteprimaImmagine').replaceChildren(img);
+    $('copiaImmagine').hidden = !(navigator.clipboard && window.ClipboardItem);
+    $('dlgImmagine').showModal();
+  }, 'image/png');
+};
+$('scaricaImmagine').onclick = () => {
+  if (!immagineCreata) return;
+  const a = document.createElement('a');
+  a.href = immagineCreata.url; a.download = immagineCreata.nome; a.click();
+};
+$('copiaImmagine').onclick = async () => {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': immagineCreata.blob })]);
+    avviso('Immagine copiata: incollala dove vuoi (es. WhatsApp Web)');
+  } catch (e) {
+    avviso(`Copia non riuscita: ${e.message}`, true);
+  }
 };
 
 $('apriMenu').onclick = () => $('dlgMenu').showModal();

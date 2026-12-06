@@ -60,6 +60,10 @@ Le note di viaggio dei personaggi, legate a un'area (stanze, corridoi, porte seg
 - Scheda **Diario**: tutte le note di tutte le mappe, dalla più recente.
   Cliccandone una si apre la sua area.
 - Le note si salvano insieme alla partita (stesso timer e stesso file).
+- **📷 Immagine** (barra in alto) crea un PNG da dare ai giocatori: la mappa del livello
+  aperto con solo le zone esplorate, un bollino sulle aree con note e, a fianco, il diario.
+  Le note lunghe diventano un elenco puntato con le prime frasi (taglio automatico, non un
+  vero riassunto). Si può scaricare o copiare negli appunti.
 
 ### Salvataggio della partita
 

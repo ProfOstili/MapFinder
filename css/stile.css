@@ -95,3 +95,7 @@ dialog a { color: var(--accento); }
 .modulo-nota { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--bordo); padding-top: 8px; margin-top: 6px; }
 .modulo-nota textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; background: #15171b; color: var(--testo); border: 1px solid var(--bordo); border-radius: 5px; padding: 5px; }
 .modulo-nota select, .modulo-nota input[type=date] { flex: 1; min-width: 0; }
+#dlgImmagine { max-width: min(1100px, 92vw); }
+#dlgImmagine form { margin: 0; }
+#anteprimaImmagine { margin: 8px 0 12px; max-height: 68vh; overflow: auto; background: #0b0c0e; border-radius: 6px; text-align: center; }
+#anteprimaImmagine img { max-width: 100%; display: block; margin: 0 auto; }
