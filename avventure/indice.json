@@ -10,6 +10,11 @@
      "cartella": "avventure/av/livello1/"
     },
     {
+     "id": "livello2",
+     "nome": "Livello 2 – Alloggi della servitù",
+     "cartella": "avventure/av/livello2/"
+    },
+    {
      "id": "a25",
      "nome": "A25 – Cima della torre",
      "cartella": "avventure/av/a25/"

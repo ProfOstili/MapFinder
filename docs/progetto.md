@@ -80,6 +80,14 @@ Coordinate in **quadretti** (0,0 = angolo in alto a sinistra della mappa), indip
 }
 ```
 
+## Mappe presenti
+
+| Mappa | Griglia | Note |
+|---|---|---|
+| AV – Livello 1, Rovine di Pallidaluce | 44×57 | A1–A24, isola nord, S1–S3. Collegamenti verso A25 e livello 2 (B1, B6). |
+| AV – A25, Cima della torre | 13×12 | Inserto della mappa del livello 1. |
+| AV – Livello 2, Alloggi della servitù | 34×42 | B1–B35 (B8a/B8b stanzini, B9c celle), corridoi K1–K3, porte segrete S1–S7. Tutto buio all'inizio. Collegamenti verso A21/A12 (livello 1); C1, C7, C10, C22 in attesa del livello 3. |
+
 ## Aggiungere una nuova mappa
 
 1. Mappa player in `avventure/<avv>/<mappa>/mappa.webp` (ritagliata, ~50 px per quadretto).
