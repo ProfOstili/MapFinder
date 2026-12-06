@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapFinder – Master</title>
+<link rel="stylesheet" href="css/stile.css">
+</head>
+<body>
+<header id="barra">
+  <div class="gruppo">
+    <strong class="logo">MapFinder</strong>
+    <select id="selMappa" title="Avventura e mappa"></select>
+  </div>
+  <div class="gruppo" id="strumenti">
+    <button data-modo="rivela" title="Clic su un'area: rivela/nascondi. Doppio clic: centra la TV lì. (tasto 1)">Rivela aree</button>
+    <button data-modo="pennello-r" title="Trascina per rivelare a mano (tasto 2)">Pennello: rivela</button>
+    <button data-modo="pennello-c" title="Trascina per ricoprire (tasto 3)">Pennello: copri</button>
+    <label class="raggio" title="Raggio del pennello in quadretti">Raggio <input id="raggio" type="range" min="0.5" max="6" step="0.5" value="1.5"> <span id="raggioVal">1,5</span></label>
+    <button data-modo="modifica" title="Modifica i poligoni delle aree (tasto 4)">Modifica aree</button>
+  </div>
+  <div class="gruppo">
+    <button id="ruotaSx" title="Ruota la vista TV di 90° in senso antiorario">⟲</button>
+    <button id="ruotaDx" title="Ruota la vista TV di 90° in senso orario">⟳</button>
+    <button id="panoramica" class="interruttore" title="Mostra sulla TV tutta la parte esplorata (temporaneo)">Panoramica</button>
+    <button id="apriGiocatori" title="Apre la finestra da trascinare sulla TV">Finestra giocatori</button>
+    <span id="statoGiocatori" class="spia" title="Stato della finestra giocatori"></span>
+  </div>
+  <div class="gruppo" id="salvataggio">
+    <div id="timer"><span id="testoSalvataggio">…</span><div id="barraTimer"><div></div></div></div>
+    <button id="salvaOra">Salva ora</button>
+    <button id="apriMenu" title="Altre opzioni">☰</button>
+  </div>
+</header>
+
+<main>
+  <div id="contenitore"><canvas id="tela"></canvas><div id="aiuto"></div></div>
+  <aside id="pannello"></aside>
+</main>
+
+<div id="avvisi"></div>
+
+<dialog id="dlgMenu">
+  <h2>Opzioni</h2>
+  <div class="colonna">
+    <button id="mnuCalibrazione">Calibrazione TV…</button>
+    <button id="mnuToken">Token GitHub…</button>
+    <button id="mnuEsporta">Esporta stato (file)</button>
+    <button id="mnuImporta">Importa stato (file)…</button>
+    <button id="mnuReset" class="pericolo">Reset di questa mappa…</button>
+  </div>
+  <input id="fileImporta" type="file" accept="application/json,.json" hidden>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="dlgCalibrazione">
+  <h2>Calibrazione TV</h2>
+  <p>Obiettivo: 1 quadretto della mappa = <b>2,54 cm</b> sulla TV.</p>
+  <div class="griglia2">
+    <label>Diagonale (pollici)</label><input id="calPollici" type="number" min="10" max="120" step="0.1">
+    <label>Risoluzione orizzontale</label><input id="calLarghezza" type="number" min="320" step="1">
+    <label>Risoluzione verticale</label><input id="calAltezza" type="number" min="240" step="1">
+    <label>Regolazione fine</label>
+    <div class="riga"><button id="calMeno">−</button><input id="calCorrezione" type="range" min="0.8" max="1.2" step="0.002"><button id="calPiu">+</button><span id="calCorrezioneVal"></span></div>
+  </div>
+  <label class="spunta"><input id="calMostra" type="checkbox"> Mostra il quadrato di prova sulla TV</label>
+  <p class="nota">Appoggia un righello sulla TV: il quadrato di prova deve misurare 12,7 cm per lato.
+    Usa − e + finché non coincide. I valori restano salvati in questo browser.</p>
+  <p class="nota" id="calInfo"></p>
+  <form method="dialog"><button>Fatto</button></form>
+</dialog>
+
+<dialog id="dlgToken">
+  <h2>Token GitHub</h2>
+  <p>Serve per salvare lo stato della partita e le aree nel repo. Resta <b>solo in questo browser</b>.</p>
+  <ol class="nota">
+    <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
+    <li>Nome: <i>MapFinder</i>. Scadenza: quella che preferisci (es. 1 anno).</li>
+    <li><b>Repository access</b>: <i>Only select repositories</i> → scegli <span id="nomeRepo"></span>.</li>
+    <li><b>Permissions → Repository permissions → Contents</b>: <i>Read and write</i>. Nient'altro.</li>
+    <li>Genera, copia il token (inizia con <code>github_pat_</code>) e incollalo qui sotto.</li>
+  </ol>
+  <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
+  <p id="esitoToken" class="nota"></p>
+  <div class="riga">
+    <button id="verificaToken">Salva e verifica</button>
+    <button id="rimuoviToken" class="pericolo">Rimuovi token</button>
+    <form method="dialog"><button>Chiudi</button></form>
+  </div>
+</dialog>
+
+<script type="module" src="js/master.js"></script>
+</body>
+</html>

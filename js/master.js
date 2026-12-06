@@ -1,0 +1,808 @@
+// Vista del master: controlla cosa vedono i giocatori sulla TV.
+
+import { CONFIG } from './config.js';
+import { caricaIndice, caricaDefinizione, caricaImmagine, trovaMappa } from './dati.js';
+import { puntoInPoligono, centroide, riquadro, ruota, tracciaPoligono } from './geometria.js';
+import { creaTelaNebbia, calcolaNebbia } from './nebbia.js';
+import {
+  statoVuoto, assicuraMappa, alternaArea, nuovoTratto, statoInizialeMappa, leggiLocale, scriviLocale, valida,
+} from './stato.js';
+import { GitHub, leggiToken, scriviToken } from './github.js';
+import { Salvataggio } from './salvataggio.js';
+import { leggiCalibrazione, scriviCalibrazione, pxPerQuadretto } from './calibrazione.js';
+import { Editor } from './editor.js';
+
+const $ = (id) => document.getElementById(id);
+const tela = $('tela');
+const ctx = tela.getContext('2d');
+const canale = new BroadcastChannel(CONFIG.canale);
+const github = new GitHub(CONFIG.proprietario, CONFIG.repo);
+
+const app = {
+  indice: null,
+  avventura: null,          // voce dell'indice
+  stato: null,              // dati della partita (salvati su GitHub)
+  mappa: null,              // voce dell'indice della mappa attiva
+  def: null,                // definizione aree della mappa attiva
+  immagine: null,
+  nebbia: null,
+  modo: 'rivela',
+  raggio: 1.5,
+  panoramica: false,
+  mostraCalibrazione: false,
+  calibrazione: leggiCalibrazione(),
+  giocatori: null,          // { larghezza, altezza, dpr, visto }
+  vista: { s: 10, ox: 0, oy: 0 }, // vista del master: schermo = p * s + o (pixel CSS)
+  salvataggio: null,
+  editor: null,
+};
+
+// ---------------------------------------------------------------- avvisi
+
+export function avviso(testo, errore = false, durata = 4500) {
+  const d = document.createElement('div');
+  d.className = 'avviso' + (errore ? ' errore' : '');
+  d.textContent = testo;
+  $('avvisi').append(d);
+  setTimeout(() => d.remove(), durata);
+}
+
+// ---------------------------------------------------------------- utilità
+
+const statoMappa = () => assicuraMappa(app.stato, app.def);
+const naturale = (a, b) => a.localeCompare(b, 'it', { numeric: true });
+
+function aMappa(e) {
+  const r = tela.getBoundingClientRect();
+  return [(e.clientX - r.left - app.vista.ox) / app.vista.s, (e.clientY - r.top - app.vista.oy) / app.vista.s];
+}
+
+function areaSotto(p, { includiEsterno = false } = {}) {
+  let migliore = null, punteggio = Infinity;
+  for (const a of app.def.aree) {
+    if (!includiEsterno && a.livello === 0) continue;
+    if (!puntoInPoligono(p, a.poligono)) continue;
+    const r = riquadro(a.poligono);
+    // Livello più alto prima; a parità, l'area più piccola.
+    const v = -a.livello * 1e6 + (r.x1 - r.x0) * (r.y1 - r.y0);
+    if (v < punteggio) { punteggio = v; migliore = a; }
+  }
+  return migliore;
+}
+
+function collegamentoSotto(p) {
+  return (app.def.collegamenti ?? []).find((c) => Math.hypot(c.pos[0] - p[0], c.pos[1] - p[1]) < Math.max(0.8, 14 / app.vista.s));
+}
+
+function posizioneEtichetta(a) { return a.etichetta ?? centroide(a.poligono); }
+
+// Dimensione della TV in quadretti (larghezza, altezza dello schermo, non ruotate).
+function dimensioniTV() {
+  const ppq = pxPerQuadretto(app.calibrazione);
+  const g = app.giocatori;
+  const larghezza = g ? g.larghezza * g.dpr : app.calibrazione.larghezza;
+  const altezza = g ? g.altezza * g.dpr : app.calibrazione.altezza;
+  return [larghezza / ppq, altezza / ppq];
+}
+
+function poligonoTV() {
+  const { cx, cy, rot } = statoMappa().vista;
+  const [w, h] = dimensioniTV();
+  return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map((q) => {
+    const [x, y] = ruota(q, -rot);
+    return [cx + x, cy + y];
+  });
+}
+
+// ---------------------------------------------------------------- comunicazione con la TV
+
+let invioPianificato = false;
+function inviaScena(istantaneo = false) {
+  if (!app.def) return;
+  const messaggio = () => ({
+    tipo: 'scena', def: app.def, cartella: app.mappa.cartella, statoMappa: statoMappa(),
+    calibrazione: app.calibrazione, panoramica: app.panoramica, mostraCalibrazione: app.mostraCalibrazione, istantaneo,
+  });
+  if (istantaneo) { canale.postMessage(messaggio()); return; }
+  if (invioPianificato) return;
+  invioPianificato = true;
+  requestAnimationFrame(() => { invioPianificato = false; canale.postMessage(messaggio()); });
+}
+
+canale.onmessage = (e) => {
+  const m = e.data;
+  if (m?.tipo === 'ciao') inviaScena(true);
+  if (m?.tipo === 'dimensioni') {
+    const nuovo = !app.giocatori || app.giocatori.larghezza !== m.larghezza || app.giocatori.altezza !== m.altezza || app.giocatori.dpr !== m.dpr;
+    app.giocatori = { larghezza: m.larghezza, altezza: m.altezza, dpr: m.dpr, visto: Date.now() };
+    aggiornaSpiaGiocatori();
+    if (nuovo) ridisegna();
+  }
+};
+
+function aggiornaSpiaGiocatori() {
+  const g = app.giocatori;
+  const attiva = g && Date.now() - g.visto < 8000;
+  const spia = $('statoGiocatori');
+  spia.className = 'spia' + (attiva ? ' ok' : '');
+  spia.textContent = attiva ? `● TV ${Math.round(g.larghezza * g.dpr)}×${Math.round(g.altezza * g.dpr)}` : '○ TV non collegata';
+}
+setInterval(aggiornaSpiaGiocatori, 2000);
+
+// ---------------------------------------------------------------- modifiche allo stato
+
+// Da chiamare dopo ogni modifica allo stato della partita.
+export function statoCambiato({ nebbia = true, salva = true } = {}) {
+  if (nebbia) calcolaNebbia(app.nebbia, app.def, statoMappa());
+  if (salva) app.salvataggio.segnaModifica();
+  ridisegna();
+  inviaScena();
+  aggiornaPannello();
+}
+
+function alterna(area) {
+  const rivelata = alternaArea(statoMappa(), area.id);
+  statoCambiato();
+  if (area.tipo === 'segreto' && rivelata) avviso(`${area.nome} scoperta`);
+}
+
+function centraTV(p) {
+  const v = statoMappa().vista;
+  v.cx = Math.round(p[0] * 2) / 2;
+  v.cy = Math.round(p[1] * 2) / 2;
+  statoCambiato({ nebbia: false });
+}
+
+function ruotaTV(delta) {
+  const v = statoMappa().vista;
+  v.rot = (((v.rot + delta) % 360) + 360) % 360;
+  statoCambiato({ nebbia: false });
+}
+
+// ---------------------------------------------------------------- disegno
+
+let disegnoPianificato = false;
+export function ridisegna() {
+  if (disegnoPianificato) return;
+  disegnoPianificato = true;
+  requestAnimationFrame(disegna);
+}
+
+let cursore = null; // ultima posizione del mouse sulla mappa
+
+function disegna() {
+  disegnoPianificato = false;
+  const dpr = window.devicePixelRatio || 1;
+  const r = tela.getBoundingClientRect();
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b0c0e';
+  ctx.fillRect(0, 0, w, h);
+  if (!app.def || !app.immagine) return;
+
+  const { s, ox, oy } = app.vista;
+  const px = 1 / s; // un pixel CSS in quadretti
+  const { colonne, righe } = app.def.griglia;
+  ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+  ctx.drawImage(app.immagine, 0, 0, colonne, righe);
+  ctx.globalAlpha = 0.6;
+  ctx.drawImage(app.nebbia, 0, 0, colonne, righe);
+  ctx.globalAlpha = 1;
+
+  const sm = statoMappa();
+  const rivelate = new Set(sm.rivelate);
+  const modifica = app.modo === 'modifica';
+
+  // Contorni delle aree
+  for (const a of app.def.aree) {
+    if (a.livello === 0 && !modifica) continue;
+    const vis = rivelate.has(a.id);
+    tracciaPoligono(ctx, a.poligono);
+    ctx.lineWidth = (a.tipo === 'segreto' ? 2 : 1.25) * px;
+    ctx.setLineDash(a.tipo === 'segreto' ? [4 * px, 3 * px] : []);
+    ctx.strokeStyle = a.tipo === 'segreto' ? 'rgba(211,111,224,.95)'
+      : vis ? 'rgba(95,211,95,.55)' : 'rgba(224,96,90,.45)';
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // Etichette
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const a of app.def.aree) {
+    if (a.livello === 0 && !modifica) continue;
+    const [x, y] = posizioneEtichetta(a);
+    const vis = rivelate.has(a.id);
+    const fs = (a.tipo === 'segreto' ? 11 : 13) * px;
+    ctx.font = `bold ${fs}px system-ui, sans-serif`;
+    const testo = a.tipo === 'segreto' ? a.id : a.id;
+    const tw = ctx.measureText(testo).width + 8 * px;
+    ctx.fillStyle = vis ? 'rgba(20,60,20,.85)' : 'rgba(0,0,0,.75)';
+    ctx.beginPath();
+    ctx.roundRect(x - tw / 2, y - fs * 0.75, tw, fs * 1.5, 4 * px);
+    ctx.fill();
+    ctx.fillStyle = a.tipo === 'segreto' ? '#f0b5f8' : vis ? '#fff' : '#aaa';
+    ctx.fillText(testo, x, y + 0.5 * px);
+  }
+
+  // Collegamenti ad altre mappe
+  for (const c of app.def.collegamenti ?? []) {
+    const [x, y] = c.pos;
+    const rr = Math.max(0.45, 9 * px);
+    ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2);
+    ctx.fillStyle = c.mappa ? 'rgba(217,164,65,.95)' : 'rgba(120,120,120,.9)';
+    ctx.fill();
+    ctx.fillStyle = '#1a1a1a';
+    ctx.font = `bold ${rr * 1.3}px system-ui, sans-serif`;
+    ctx.fillText('⇅', x, y + rr * 0.05);
+    ctx.font = `bold ${11 * px}px system-ui, sans-serif`;
+    ctx.fillStyle = c.mappa ? '#f3d48f' : '#bbb';
+    ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineWidth = 3 * px;
+    ctx.strokeText(c.etichetta, x, y + rr + 8 * px);
+    ctx.fillText(c.etichetta, x, y + rr + 8 * px);
+  }
+
+  // Rettangolo della TV
+  if (!modifica) {
+    const tv = poligonoTV();
+    tracciaPoligono(ctx, tv);
+    ctx.fillStyle = app.panoramica ? 'rgba(217,164,65,.04)' : 'rgba(217,164,65,.08)';
+    ctx.fill();
+    ctx.lineWidth = 2.5 * px;
+    ctx.setLineDash(app.panoramica ? [8 * px, 6 * px] : []);
+    ctx.strokeStyle = 'rgba(217,164,65,.95)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Lato "alto" dello schermo TV (per capire l'orientamento)
+    ctx.beginPath(); ctx.moveTo(...tv[0]); ctx.lineTo(...tv[1]);
+    ctx.lineWidth = 6 * px; ctx.stroke();
+    // Scritta "TV" appena dentro il lato alto dello schermo
+    const [mx, my] = [(tv[0][0] + tv[1][0]) / 2, (tv[0][1] + tv[1][1]) / 2];
+    const [cx, cy] = [(tv[0][0] + tv[2][0]) / 2, (tv[0][1] + tv[2][1]) / 2];
+    const d = Math.hypot(cx - mx, cy - my) || 1;
+    const k = 14 * px / d;
+    ctx.font = `bold ${12 * px}px system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(217,164,65,.95)';
+    ctx.fillText(app.panoramica ? 'TV · panoramica attiva' : 'TV (lato alto)', mx + (cx - mx) * k, my + (cy - my) * k);
+  }
+
+  // Anteprima del pennello
+  if (cursore && app.modo.startsWith('pennello')) {
+    ctx.beginPath(); ctx.arc(cursore[0], cursore[1], app.raggio, 0, Math.PI * 2);
+    ctx.lineWidth = 1.5 * px;
+    ctx.strokeStyle = app.modo === 'pennello-r' ? 'rgba(255,255,255,.9)' : 'rgba(0,0,0,.9)';
+    ctx.stroke();
+  }
+
+  if (modifica) app.editor.disegna(ctx, px);
+}
+
+function adattaVista() {
+  const r = tela.getBoundingClientRect();
+  const { colonne, righe } = app.def.griglia;
+  const s = Math.min(r.width / colonne, r.height / righe) * 0.96;
+  app.vista = { s, ox: (r.width - colonne * s) / 2, oy: (r.height - righe * s) / 2 };
+}
+
+new ResizeObserver(() => ridisegna()).observe(tela);
+
+// ---------------------------------------------------------------- pannello laterale
+
+function aggiornaPannello() {
+  if (!app.def) return;
+  if (app.modo === 'modifica') { app.editor.aggiornaPannello($('pannello')); return; }
+  const p = $('pannello');
+  const sm = statoMappa();
+  const rivelate = new Set(sm.rivelate);
+  const gruppi = [
+    ['Stanze', app.def.aree.filter((a) => a.tipo === 'stanza')],
+    ['Esterni', app.def.aree.filter((a) => a.tipo === 'esterno')],
+    ['Porte segrete', app.def.aree.filter((a) => a.tipo === 'segreto')],
+  ];
+  p.replaceChildren();
+  for (const [titolo, aree] of gruppi) {
+    if (!aree.length) continue;
+    const sez = document.createElement('div');
+    sez.className = 'sezione';
+    sez.innerHTML = `<h3>${titolo}</h3>`;
+    for (const a of [...aree].sort((x, y) => naturale(x.id, y.id))) {
+      const riga = document.createElement('div');
+      riga.className = 'area' + (rivelate.has(a.id) ? ' rivelata' : '');
+      riga.title = 'Clic: rivela/nascondi';
+      const punto = document.createElement('span'); punto.className = 'punto';
+      const nome = document.createElement('span'); nome.className = 'nome'; nome.textContent = a.nome;
+      const centra = document.createElement('button'); centra.textContent = '⌖'; centra.title = 'Centra la TV su questa area';
+      centra.onclick = (e) => { e.stopPropagation(); centraTV(posizioneEtichetta(a)); };
+      riga.append(punto, nome, centra);
+      riga.onclick = () => alterna(a);
+      sez.append(riga);
+    }
+    p.append(sez);
+  }
+  const info = document.createElement('p');
+  info.className = 'nota';
+  info.textContent = `Rivelate: ${sm.rivelate.length} su ${app.def.aree.length}. Tratti di pennello: ${sm.tratti.length}.`;
+  p.append(info);
+}
+
+// ---------------------------------------------------------------- interazione col mouse
+
+let trascina = null;      // { tipo, ... }
+let clicInAttesa = null;  // timer del clic singolo (per distinguerlo dal doppio clic)
+
+tela.addEventListener('contextmenu', (e) => e.preventDefault());
+
+tela.addEventListener('pointerdown', (e) => {
+  if (!app.def) return;
+  tela.setPointerCapture(e.pointerId);
+  const p = aMappa(e);
+  const base = { x: e.clientX, y: e.clientY, ox: app.vista.ox, oy: app.vista.oy, mosso: false };
+  if (e.button === 1 || e.button === 2) { trascina = { tipo: 'pan', ...base }; return; }
+
+  if (app.modo === 'modifica') {
+    if (app.editor.premi(p, e)) { trascina = { tipo: 'editor', ...base }; return; }
+    trascina = { tipo: 'pan', ...base };
+    return;
+  }
+  if (app.modo.startsWith('pennello')) {
+    nuovoTratto(statoMappa(), app.modo === 'pennello-r' ? 'r' : 'c', app.raggio, arrotonda(p));
+    trascina = { tipo: 'pennello', ...base };
+    statoCambiato();
+    return;
+  }
+  if (puntoInPoligono(p, poligonoTV()) && !collegamentoSotto(p)) {
+    const v = statoMappa().vista;
+    trascina = { tipo: 'tv', ...base, dx: p[0] - v.cx, dy: p[1] - v.cy };
+    return;
+  }
+  trascina = { tipo: 'clic', ...base };
+});
+
+const arrotonda = ([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100];
+
+tela.addEventListener('pointermove', (e) => {
+  if (!app.def) return;
+  const p = aMappa(e);
+  cursore = p;
+  if (!trascina) {
+    if (app.modo.startsWith('pennello')) ridisegna();
+    if (app.modo === 'modifica') app.editor.passa(p);
+    aggiornaCursore(p);
+    return;
+  }
+  const dx = e.clientX - trascina.x, dy = e.clientY - trascina.y;
+  if (Math.hypot(dx, dy) > 4) trascina.mosso = true;
+  switch (trascina.tipo) {
+    case 'clic':
+      if (trascina.mosso) trascina.tipo = 'pan';
+      else break;
+      // fallthrough
+    case 'pan':
+      app.vista.ox = trascina.ox + dx;
+      app.vista.oy = trascina.oy + dy;
+      ridisegna();
+      break;
+    case 'tv': {
+      const v = statoMappa().vista;
+      v.cx = Math.round((p[0] - trascina.dx) * 4) / 4;
+      v.cy = Math.round((p[1] - trascina.dy) * 4) / 4;
+      statoCambiato({ nebbia: false, salva: false });
+      break;
+    }
+    case 'pennello': {
+      const t = statoMappa().tratti.at(-1);
+      const ultimo = t.p.at(-1);
+      if (Math.hypot(p[0] - ultimo[0], p[1] - ultimo[1]) > app.raggio * 0.25) {
+        t.p.push(arrotonda(p));
+        statoCambiato({ salva: false });
+      } else ridisegna();
+      break;
+    }
+    case 'editor':
+      app.editor.trascina(p, e);
+      break;
+  }
+});
+
+tela.addEventListener('pointerup', (e) => {
+  if (!trascina) return;
+  const t = trascina;
+  trascina = null;
+  const p = aMappa(e);
+  if (t.tipo === 'tv' && t.mosso) app.salvataggio.segnaModifica();
+  if (t.tipo === 'pennello') app.salvataggio.segnaModifica();
+  if (t.tipo === 'editor') app.editor.rilascia(p, e);
+  if (t.tipo === 'clic' || (t.tipo === 'tv' && !t.mosso)) clic(p);
+});
+
+tela.addEventListener('pointerleave', () => { cursore = null; ridisegna(); });
+
+function clic(p) {
+  const c = collegamentoSotto(p);
+  if (c) { vaiACollegamento(c); return; }
+  const a = areaSotto(p);
+  if (!a) return;
+  clearTimeout(clicInAttesa);
+  clicInAttesa = setTimeout(() => { clicInAttesa = null; alterna(a); }, 260);
+}
+
+tela.addEventListener('dblclick', (e) => {
+  if (!app.def) return;
+  const p = aMappa(e);
+  if (app.modo === 'modifica') { app.editor.doppioClic(p, e); return; }
+  if (app.modo !== 'rivela') return;
+  clearTimeout(clicInAttesa); clicInAttesa = null;
+  if (collegamentoSotto(p)) return;
+  const a = areaSotto(p);
+  centraTV(a ? posizioneEtichetta(a) : p);
+});
+
+tela.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = tela.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  const f = Math.exp(-e.deltaY * 0.0015);
+  const s = Math.min(200, Math.max(3, app.vista.s * f));
+  const k = s / app.vista.s;
+  app.vista.ox = mx - (mx - app.vista.ox) * k;
+  app.vista.oy = my - (my - app.vista.oy) * k;
+  app.vista.s = s;
+  ridisegna();
+}, { passive: false });
+
+function aggiornaCursore(p) {
+  let c = 'default';
+  if (app.modo.startsWith('pennello')) c = 'crosshair';
+  else if (app.modo === 'modifica') c = app.editor.cursore(p);
+  else if (collegamentoSotto(p) || areaSotto(p)) c = 'pointer';
+  if (app.modo === 'rivela' && puntoInPoligono(p, poligonoTV()) && !collegamentoSotto(p)) c = 'move';
+  tela.style.cursor = c;
+}
+
+const AIUTI = {
+  rivela: 'Clic su un\'area: rivela/nascondi · Doppio clic: centra la TV · Trascina il riquadro TV per spostarlo · Frecce: sposta la TV · Rotella: zoom · Tasto destro: sposta la mappa',
+  'pennello-r': 'Trascina per rivelare a mano · Rotella: zoom · Tasto destro: sposta la mappa',
+  'pennello-c': 'Trascina per ricoprire col buio · Rotella: zoom · Tasto destro: sposta la mappa',
+  modifica: 'Clic: seleziona area · Trascina i vertici · Doppio clic su un lato: nuovo vertice · Maiusc+clic su un vertice: eliminalo · Alt+trascina: sposta l\'area · Trascina il ✚: sposta l\'etichetta',
+};
+
+function impostaModo(m) {
+  if (app.modo === 'modifica' && m !== 'modifica') app.editor.esci();
+  app.modo = m;
+  for (const b of document.querySelectorAll('#strumenti [data-modo]')) b.classList.toggle('attivo', b.dataset.modo === m);
+  $('aiuto').textContent = AIUTI[m];
+  aggiornaPannello();
+  ridisegna();
+}
+
+// ---------------------------------------------------------------- tastiera
+
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, select, textarea, dialog')) return;
+  if (app.modo === 'modifica' && app.editor.tasto(e)) { e.preventDefault(); return; }
+  const modi = { 1: 'rivela', 2: 'pennello-r', 3: 'pennello-c', 4: 'modifica' };
+  if (modi[e.key]) { impostaModo(modi[e.key]); return; }
+  const frecce = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  if (frecce[e.key] && app.def && app.modo !== 'modifica') {
+    e.preventDefault();
+    const v = statoMappa().vista;
+    // Le frecce seguono l'orientamento della TV (come la vedono i giocatori).
+    const [dx, dy] = ruota(frecce[e.key], -v.rot);
+    const passo = e.shiftKey ? 5 : 1;
+    v.cx += Math.round(dx) * passo; v.cy += Math.round(dy) * passo;
+    statoCambiato({ nebbia: false });
+  }
+});
+
+// ---------------------------------------------------------------- mappe
+
+function popolaSelettore() {
+  const sel = $('selMappa');
+  sel.replaceChildren();
+  for (const avv of app.indice.avventure) {
+    const g = document.createElement('optgroup');
+    g.label = avv.nome;
+    for (const m of avv.mappe) {
+      const o = document.createElement('option');
+      o.value = `${avv.id}/${m.id}`;
+      o.textContent = m.nome;
+      g.append(o);
+    }
+    sel.append(g);
+  }
+}
+
+const chiaveBozza = (avv, mappa) => `mapfinder:bozza-aree:${avv}/${mappa}`;
+
+async function apriMappa(mappaId, { segna = true } = {}) {
+  const voce = trovaMappa(app.indice, app.avventura.id, mappaId);
+  if (!voce) { avviso(`Mappa "${mappaId}" non trovata`, true); return; }
+  let def;
+  const bozza = localStorage.getItem(chiaveBozza(app.avventura.id, mappaId));
+  if (bozza) {
+    def = JSON.parse(bozza);
+    avviso('Uso le modifiche alle aree non ancora salvate su GitHub', false, 6000);
+  } else {
+    def = await caricaDefinizione(voce.cartella);
+  }
+  const immagine = await caricaImmagine(voce.cartella + def.immagine);
+  app.mappa = voce;
+  app.def = def;
+  app.immagine = immagine;
+  app.nebbia = creaTelaNebbia(def);
+  app.editor.apri(def, !!bozza);
+  const cambiata = app.stato.mappaAttiva !== mappaId;
+  app.stato.mappaAttiva = mappaId;
+  assicuraMappa(app.stato, def);
+  calcolaNebbia(app.nebbia, def, statoMappa());
+  $('selMappa').value = `${app.avventura.id}/${mappaId}`;
+  adattaVista();
+  ridisegna();
+  inviaScena(true);
+  aggiornaPannello();
+  if (cambiata && segna) app.salvataggio.segnaModifica();
+}
+
+function vaiACollegamento(c) {
+  if (!c.mappa) { avviso(`${c.etichetta}: mappa non ancora disponibile`); return; }
+  apriMappa(c.mappa);
+}
+
+$('selMappa').addEventListener('change', async (e) => {
+  const [avvId, mappaId] = e.target.value.split('/');
+  if (avvId !== app.avventura.id) {
+    if (app.salvataggio.sporco) await app.salvataggio.salvaOra();
+    await caricaAvventura(avvId, mappaId);
+  } else {
+    apriMappa(mappaId);
+  }
+});
+
+// ---------------------------------------------------------------- salvataggio: interfaccia
+
+function formattaTempo(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function aggiornaSalvataggio() {
+  const sv = app.salvataggio;
+  if (!sv) return;
+  const testo = $('testoSalvataggio');
+  const barra = $('barraTimer').firstElementChild;
+  const mancano = sv.secondiMancanti();
+  let t, classe = '', frazione = 0;
+  if (!leggiToken()) {
+    t = sv.sporco ? '● Salvato solo nel browser (manca il token)' : 'Manca il token GitHub';
+    classe = 'errore';
+  } else if (sv.inCorso) {
+    t = '⏳ Salvataggio su GitHub…';
+  } else if (sv.errore) {
+    t = `⚠ ${sv.errore}${mancano != null ? ` · riprovo tra ${formattaTempo(mancano)}` : ''}`;
+    classe = 'errore';
+  } else if (sv.sporco && mancano != null) {
+    t = `Salvataggio automatico tra ${formattaTempo(mancano)}`;
+    frazione = mancano / CONFIG.intervalloSalvataggioSec;
+  } else if (sv.ultimoSalvataggio) {
+    t = `✓ Salvato su GitHub alle ${sv.ultimoSalvataggio.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
+    classe = 'ok';
+  } else {
+    t = '✓ Nessuna modifica da salvare';
+    classe = 'ok';
+  }
+  testo.textContent = t;
+  testo.className = classe;
+  barra.style.width = `${Math.round(frazione * 100)}%`;
+  $('salvaOra').disabled = sv.inCorso;
+}
+
+$('salvaOra').onclick = async () => {
+  if (!leggiToken()) { apriToken(); return; }
+  if (await app.salvataggio.salvaOra()) avviso('Stato salvato su GitHub');
+  else if (app.salvataggio.errore) avviso(app.salvataggio.errore, true);
+};
+
+addEventListener('beforeunload', (e) => {
+  if (app.salvataggio?.sporco || app.editor?.modificato) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// ---------------------------------------------------------------- caricamento avventura e stato
+
+async function caricaAvventura(avvId, mappaId) {
+  app.avventura = app.indice.avventure.find((a) => a.id === avvId) ?? app.indice.avventure[0];
+  localStorage.setItem('mapfinder:avventura', app.avventura.id);
+  app.salvataggio && clearInterval(app.salvataggio.timer);
+  app.salvataggio = new Salvataggio({
+    github, avventura: app.avventura.id, leggiDati: () => app.stato, aggiornaInterfaccia: aggiornaSalvataggio,
+  });
+
+  const locale = leggiLocale(app.avventura.id);
+  let remoto = null;
+  try {
+    remoto = await app.salvataggio.leggiRemoto();
+    if (remoto && !valida(remoto)) remoto = null;
+  } catch (e) {
+    avviso(`Non riesco a leggere il salvataggio da GitHub (${e.message}): uso la copia nel browser`, true, 8000);
+  }
+  if (locale?.sporco && (!remoto || (locale.dati.aggiornato ?? '') >= (remoto.aggiornato ?? ''))) {
+    app.stato = locale.dati;
+    app.salvataggio.sporco = true;
+    avviso('Ripristinate modifiche non ancora salvate su GitHub', false, 6000);
+  } else if (remoto) {
+    app.stato = remoto;
+    scriviLocale(app.avventura.id, remoto, false);
+  } else if (locale) {
+    app.stato = locale.dati;
+  } else {
+    app.stato = statoVuoto(app.avventura.id);
+  }
+  const primo = app.avventura.mappe[0].id;
+  const scelta = mappaId ?? (trovaMappa(app.indice, app.avventura.id, app.stato.mappaAttiva) ? app.stato.mappaAttiva : primo);
+  await apriMappa(scelta, { segna: !!mappaId });
+  aggiornaSalvataggio();
+}
+
+// ---------------------------------------------------------------- barra e finestre di dialogo
+
+for (const b of document.querySelectorAll('#strumenti [data-modo]')) b.onclick = () => impostaModo(b.dataset.modo);
+$('raggio').oninput = (e) => {
+  app.raggio = Number(e.target.value);
+  $('raggioVal').textContent = String(app.raggio).replace('.', ',');
+  ridisegna();
+};
+$('ruotaSx').onclick = () => ruotaTV(-90);
+$('ruotaDx').onclick = () => ruotaTV(90);
+$('panoramica').onclick = () => {
+  app.panoramica = !app.panoramica;
+  $('panoramica').classList.toggle('attivo', app.panoramica);
+  ridisegna(); inviaScena();
+};
+$('apriGiocatori').onclick = () => {
+  const f = window.open('giocatori.html', 'mapfinder-giocatori', 'popup,width=1366,height=768');
+  if (!f) avviso('Il browser ha bloccato la finestra: consenti i popup per questo sito', true);
+  else avviso('Trascina la nuova finestra sulla TV e premi F11 per lo schermo intero', false, 7000);
+};
+
+$('apriMenu').onclick = () => $('dlgMenu').showModal();
+$('mnuCalibrazione').onclick = () => { $('dlgMenu').close(); apriCalibrazione(); };
+$('mnuToken').onclick = () => { $('dlgMenu').close(); apriToken(); };
+$('mnuEsporta').onclick = () => {
+  const blob = new Blob([JSON.stringify(app.stato, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mapfinder-${app.avventura.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('mnuImporta').onclick = () => $('fileImporta').click();
+$('fileImporta').onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const dati = JSON.parse(await f.text());
+    if (!valida(dati)) throw new Error('file non valido');
+    if (dati.avventura !== app.avventura.id) throw new Error(`il file è dell'avventura "${dati.avventura}"`);
+    if (!confirm('Sostituire lo stato attuale con quello del file?')) return;
+    app.stato = dati;
+    $('dlgMenu').close();
+    await apriMappa(trovaMappa(app.indice, app.avventura.id, dati.mappaAttiva) ? dati.mappaAttiva : app.avventura.mappe[0].id, { segna: false });
+    app.salvataggio.segnaModifica();
+    avviso('Stato importato');
+  } catch (err) {
+    avviso(`Importazione non riuscita: ${err.message}`, true);
+  }
+};
+$('mnuReset').onclick = () => {
+  if (!confirm(`Riportare "${app.mappa.nome}" allo stato iniziale? Tutte le aree esplorate torneranno buie.`)) return;
+  app.stato.mappe[app.def.id] = statoInizialeMappa(app.def);
+  $('dlgMenu').close();
+  statoCambiato();
+  inviaScena(true);
+  avviso('Mappa riportata allo stato iniziale');
+};
+
+// Calibrazione
+function apriCalibrazione() {
+  const c = app.calibrazione;
+  $('calPollici').value = c.pollici;
+  $('calLarghezza').value = c.larghezza;
+  $('calAltezza').value = c.altezza;
+  $('calCorrezione').value = c.correzione;
+  $('calMostra').checked = app.mostraCalibrazione;
+  aggiornaInfoCalibrazione();
+  $('dlgCalibrazione').showModal();
+}
+function aggiornaInfoCalibrazione() {
+  const c = app.calibrazione;
+  $('calCorrezioneVal').textContent = `${(c.correzione * 100).toFixed(1).replace('.', ',')}%`;
+  const ppq = pxPerQuadretto(c);
+  const [w, h] = [c.larghezza / ppq, c.altezza / ppq];
+  $('calInfo').textContent = `${ppq.toFixed(1).replace('.', ',')} pixel per quadretto · la TV mostra circa ${w.toFixed(1).replace('.', ',')} × ${h.toFixed(1).replace('.', ',')} quadretti.`;
+}
+function calibrazioneCambiata() {
+  const c = app.calibrazione;
+  c.pollici = Number($('calPollici').value) || c.pollici;
+  c.larghezza = Number($('calLarghezza').value) || c.larghezza;
+  c.altezza = Number($('calAltezza').value) || c.altezza;
+  c.correzione = Number($('calCorrezione').value) || 1;
+  scriviCalibrazione(c);
+  aggiornaInfoCalibrazione();
+  ridisegna(); inviaScena(true);
+}
+for (const id of ['calPollici', 'calLarghezza', 'calAltezza', 'calCorrezione']) $(id).oninput = calibrazioneCambiata;
+$('calMeno').onclick = () => { $('calCorrezione').value = Number($('calCorrezione').value) - 0.002; calibrazioneCambiata(); };
+$('calPiu').onclick = () => { $('calCorrezione').value = Number($('calCorrezione').value) + 0.002; calibrazioneCambiata(); };
+$('calMostra').onchange = (e) => { app.mostraCalibrazione = e.target.checked; inviaScena(true); };
+$('dlgCalibrazione').addEventListener('close', () => {
+  if (app.mostraCalibrazione) { app.mostraCalibrazione = false; inviaScena(true); }
+});
+
+// Token
+function apriToken() {
+  $('nomeRepo').textContent = `${CONFIG.proprietario}/${CONFIG.repo}`;
+  $('token').value = leggiToken();
+  $('esitoToken').textContent = '';
+  $('dlgToken').showModal();
+}
+$('verificaToken').onclick = async () => {
+  scriviToken($('token').value);
+  const esito = $('esitoToken');
+  if (!leggiToken()) { esito.textContent = 'Incolla prima il token.'; return; }
+  esito.textContent = 'Verifica in corso…';
+  try {
+    const info = await github.infoRepo();
+    if (!info.permissions?.push) throw new Error('il token può leggere ma non scrivere: controlla il permesso "Contents: Read and write"');
+    esito.textContent = `✓ Token valido: posso salvare su ${info.full_name}.`;
+    app.salvataggio.errore = null;
+    aggiornaSalvataggio();
+  } catch (e) {
+    esito.textContent = `✗ ${e.message}`;
+  }
+};
+$('rimuoviToken').onclick = () => {
+  scriviToken('');
+  $('token').value = '';
+  $('esitoToken').textContent = 'Token rimosso da questo browser.';
+  aggiornaSalvataggio();
+};
+
+// ---------------------------------------------------------------- avvio
+
+app.editor = new Editor({
+  github,
+  avviso,
+  ridisegna,
+  statoMappa,
+  areeCambiate: () => {
+    calcolaNebbia(app.nebbia, app.def, statoMappa());
+    ridisegna();
+    inviaScena();
+  },
+  salvaBozza: (def) => localStorage.setItem(chiaveBozza(app.avventura.id, def.id), JSON.stringify(def)),
+  eliminaBozza: (def) => localStorage.removeItem(chiaveBozza(app.avventura.id, def.id)),
+  cartella: () => app.mappa.cartella,
+  ricarica: () => apriMappa(app.def.id, { segna: false }),
+  aggiornaPannello: () => aggiornaPannello(),
+});
+
+async function avvia() {
+  try {
+    app.indice = await caricaIndice();
+    popolaSelettore();
+    const ultima = localStorage.getItem('mapfinder:avventura');
+    const avv = app.indice.avventure.find((a) => a.id === ultima) ?? app.indice.avventure[0];
+    impostaModo('rivela');
+    await caricaAvventura(avv.id);
+    if (!leggiToken()) avviso('Per salvare la partita su GitHub imposta il token (menu ☰ → Token GitHub)', false, 9000);
+  } catch (e) {
+    console.error(e);
+    avviso(`Errore all'avvio: ${e.message}`, true, 20000);
+  }
+}
+
+avvia();
+
+// Per i test automatici.
+window.__mapfinder = app;

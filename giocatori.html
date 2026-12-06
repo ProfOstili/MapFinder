@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapFinder – Giocatori</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #attesa { position: fixed; inset: 0; display: grid; place-items: center; color: #666;
+            font: 20px system-ui, sans-serif; text-align: center; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<div id="attesa">MapFinder<br><small>In attesa della finestra del master…<br>Premi F11 per lo schermo intero.</small></div>
+<script type="module" src="js/giocatori.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+ "avventure": [
+  {
+   "id": "av",
+   "nome": "AV – Forte Pallidaluce",
+   "mappe": [
+    {
+     "id": "livello1",
+     "nome": "Livello 1 – Rovine di Pallidaluce",
+     "cartella": "avventure/av/livello1/"
+    },
+    {
+     "id": "a25",
+     "nome": "A25 – Cima della torre",
+     "cartella": "avventure/av/a25/"
+    }
+   ]
+  }
+ ]
+}

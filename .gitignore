@@ -1,0 +1,6 @@
+# Materiale protetto (PDF delle avventure, archivi originali): mai nel repo
+*.pdf
+*.rar
+*.zip
+.DS_Store
+Thumbs.db
