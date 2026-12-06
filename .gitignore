@@ -4,3 +4,7 @@
 *.zip
 .DS_Store
 Thumbs.db
+
+# Mappe ufficiali a pagamento: restano solo nel browser del master (immagineLocale)
+avventure/av/otari/*.webp
+avventure/av/otari/*.png

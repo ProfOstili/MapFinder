@@ -30,6 +30,7 @@
   </div>
   <div class="gruppo" id="salvataggio">
     <div id="timer"><span id="testoSalvataggio">…</span><div id="barraTimer"><div></div></div></div>
+    <span id="pulsantiMappe"></span>
     <button id="salvaOra">Salva ora</button>
     <button id="apriMenu" title="Altre opzioni">☰</button>
   </div>
@@ -53,6 +54,17 @@
   </div>
   <input id="fileImporta" type="file" accept="application/json,.json" hidden>
   <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="dlgMappaLocale">
+  <h2 id="mappaLocaleTitolo">Carica la mappa</h2>
+  <p>Questa mappa viene da un manuale a pagamento: non è nel sito pubblico, la tieni solo nel browser di questo PC.</p>
+  <p>Scegli il file dell'immagine (quello che ti ha preparato Claude, es. <code>otari.webp</code>). Va fatto una volta sola per ogni PC/browser.</p>
+  <div class="riga">
+    <button id="sceltaMappaLocale" class="primario">Scegli il file…</button>
+    <button id="annullaMappaLocale">Annulla</button>
+  </div>
+  <input id="fileMappaLocale" type="file" accept="image/*" hidden>
 </dialog>
 
 <dialog id="dlgImmagine">

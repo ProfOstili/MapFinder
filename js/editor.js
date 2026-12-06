@@ -334,11 +334,11 @@ export class Editor {
       );
       const tipo = h('select', { onchange: (e) => {
         a.tipo = e.target.value;
-        a.livello = { esterno: a.livello === 0 ? 0 : 1, stanza: 2, segreto: 3 }[a.tipo];
+        a.livello = { esterno: a.livello === 0 ? 0 : 1, stanza: 2, segreto: 3, luogo: 2 }[a.tipo];
         if (a.tipo === 'segreto' && !a.toppa) a.toppa = { da: [0, 1] };
         this.cambiato(true);
       } });
-      for (const [v, t] of [['stanza', 'Stanza'], ['esterno', 'Esterno'], ['segreto', 'Porta segreta']]) {
+      for (const [v, t] of [['stanza', 'Stanza'], ['esterno', 'Esterno'], ['segreto', 'Porta segreta'], ['luogo', 'Luogo (solo nome, senza buio)']]) {
         tipo.append(h('option', { value: v, textContent: t, selected: a.tipo === v }));
       }
       sez.append(campo('Tipo', tipo));

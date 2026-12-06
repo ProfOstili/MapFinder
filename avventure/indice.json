@@ -18,6 +18,12 @@
      "id": "a25",
      "nome": "A25 – Cima della torre",
      "cartella": "avventure/av/a25/"
+    },
+    {
+     "id": "otari",
+     "nome": "Otari (città)",
+     "cartella": "avventure/av/otari/",
+     "pulsante": "🏘 Otari"
     }
    ]
   }

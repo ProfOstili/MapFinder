@@ -59,11 +59,11 @@ export function calcolaNebbia(tela, def, statoMappa) {
     const aree = def.aree.filter((a) => a.livello === liv);
     ctx.globalCompositeOperation = 'source-over';
     for (const a of aree) {
-      if (!rivelate.has(a.id) && a.tipo !== 'segreto') { tracciaPoligono(ctx, a.poligono); ctx.fill(); }
+      if (!rivelate.has(a.id) && a.tipo !== 'segreto' && a.tipo !== 'luogo') { tracciaPoligono(ctx, a.poligono); ctx.fill(); }
     }
     ctx.globalCompositeOperation = 'destination-out';
     for (const a of aree) {
-      if (rivelate.has(a.id)) { tracciaPoligono(ctx, a.poligono); ctx.fill(); }
+      if (rivelate.has(a.id) && a.tipo !== 'luogo') { tracciaPoligono(ctx, a.poligono); ctx.fill(); }
     }
   }
 
@@ -89,7 +89,7 @@ export function calcolaNebbia(tela, def, statoMappa) {
       ...Object.entries(ultimi)
         .filter(([, s]) => s > primoTratto)
         .map(([id, s]) => ({ s, area: def.aree.find((a) => a.id === id) }))
-        .filter((e) => e.area),
+        .filter((e) => e.area && e.area.tipo !== 'luogo'),
     ].sort((a, b) => a.s - b.s);
     for (const e of eventi) {
       if (e.tratto) {
@@ -139,7 +139,7 @@ export function disegnaToppe(ctx, def, statoMappa, immagine) {
 export function riquadroEsplorato(def, statoMappa) {
   const punti = [];
   const rivelate = new Set(statoMappa.rivelate);
-  for (const a of def.aree) if (a.livello > 0 && rivelate.has(a.id)) punti.push(...a.poligono);
+  for (const a of def.aree) if (a.livello > 0 && a.tipo !== 'luogo' && rivelate.has(a.id)) punti.push(...a.poligono);
   for (const t of statoMappa.tratti ?? []) {
     if (t.m !== 'r') continue;
     for (const [x, y] of t.p) punti.push([x - t.r, y - t.r], [x + t.r, y + t.r]);

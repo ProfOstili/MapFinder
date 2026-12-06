@@ -65,6 +65,14 @@ Le note di viaggio dei personaggi, legate a un'area (stanze, corridoi, porte seg
   Le note lunghe diventano un elenco puntato con le prime frasi (taglio automatico, non un
   vero riassunto). Si può scaricare o copiare negli appunti.
 
+### Mappa di Otari (città)
+
+- Il pulsante **🏘 Otari** in alto a destra apre la mappa della città; premendolo di nuovo torni alla mappa di prima.
+- La mappa è tutta visibile. I **luoghi** (1–20) partono nascosti: dalla lista *Luoghi* del pannello
+  (o cliccando sul luogo) li mostri e sulla TV compaiono numero e nome.
+- La mappa viene dal manuale a pagamento, quindi **non è nel repo**: la prima volta l'app chiede
+  il file (`otari.webp`) e lo tiene nel browser di quel PC. Su un altro PC o browser va ricaricato.
+
 ### Salvataggio della partita
 
 - Ogni modifica viene copiata subito nel browser (così non si perde nulla se Chrome si chiude).

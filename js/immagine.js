@@ -70,9 +70,10 @@ function colonnaDiario(ctx, x0, y0, larghezza, voci, titolo, sottotitolo, disegn
   }
   for (const { area, note } of voci) {
     // Intestazione dell'area con il numero che compare anche sulla mappa
-    if (disegna) disegnaBollino(ctx, x0 + pad + 22, y + 20, area.id, 22);
+    const sigla = String(area.numero ?? area.id);
+    if (disegna) disegnaBollino(ctx, x0 + pad + 22, y + 20, sigla, 22);
     ctx.font = FONT('bold', 32);
-    const larghezzaBollino = Math.max(44, ctx.measureText(area.id).width * 0.8 + 24);
+    const larghezzaBollino = Math.max(44, ctx.measureText(sigla).width * 0.8 + 24);
     testo(area.nome === area.id ? '' : area.nome, x0 + pad + larghezzaBollino + 14, FONT('bold', 32), '#4a2f10');
     y += 54;
     for (const n of note) {
@@ -158,16 +159,26 @@ export function creaImmagineGiocatori({ def, immagine, nebbia, statoMappa, stato
   ctx.strokeStyle = '#a5844f'; ctx.lineWidth = 4;
   ctx.strokeRect(bordo - 2, ym - 2, wMappa + 4, hMappa + 4);
 
-  // Bollini delle aree con note
+  // Bollini delle aree con note e dei luoghi già mostrati (con il nome sopra)
   const raggio = Math.max(16, Math.min(26, scala * 0.45));
-  for (const { area } of voci) {
+  const daSegnare = new Set(voci.map((v) => v.area));
+  for (const a of def.aree) if (a.tipo === 'luogo' && rivelate.has(a.id)) daSegnare.add(a);
+  for (const area of daSegnare) {
     const [x, y] = area.etichetta ?? centroide(area.poligono);
     const px = bordo + (x - x0) * scala, py = ym + (y - y0) * scala;
+    const sigla = String(area.numero ?? area.id);
     ctx.save();
     ctx.font = `bold ${raggio * 1.05}px system-ui, sans-serif`;
-    const w = Math.max(raggio * 2, ctx.measureText(area.id).width + raggio * 0.9);
+    const w = Math.max(raggio * 2, ctx.measureText(sigla).width + raggio * 0.9);
+    if (area.tipo === 'luogo') {
+      ctx.font = `bold ${raggio * 1.1}px Georgia, serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.lineWidth = raggio * 0.3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round';
+      ctx.strokeText(area.nome, px, py - raggio * 1.2);
+      ctx.fillStyle = '#ffe9b8'; ctx.fillText(area.nome, px, py - raggio * 1.2);
+    }
     ctx.restore();
-    disegnaBollino(ctx, px - w / 2 + raggio, py, area.id, raggio);
+    disegnaBollino(ctx, px - w / 2 + raggio, py, sigla, raggio);
   }
 
   // Colonna di pergamena

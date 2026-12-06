@@ -2,7 +2,7 @@
 // sulle aree non esplorate. Riceve tutto dalla finestra del master tramite BroadcastChannel.
 
 import { CONFIG } from './config.js';
-import { caricaImmagine } from './dati.js';
+import { caricaImmagineMappa } from './dati.js';
 import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato } from './nebbia.js';
 import { pxPerQuadretto } from './calibrazione.js';
 import { centroide } from './geometria.js';
@@ -100,6 +100,7 @@ function disegna(ora) {
     ctx.drawImage(nebbiaVecchia, 0, 0, colonne, righe);
     ctx.globalAlpha = 1;
   }
+  disegnaLuoghi(v, w, h);
   disegnaIconeNote(v, w, h);
   const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
   if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
@@ -108,6 +109,41 @@ function disegna(ora) {
 
   const inMovimento = ora - inizioMovimento < DURATA_MOVIMENTO;
   if (inMovimento || (nebbiaVecchia && td < 1) || (scena.cartiglio && tc < 1)) pianifica();
+}
+
+// Luoghi (mappe di città) già mostrati dal master: bollino col numero e nome sopra.
+function disegnaLuoghi(v, w, h) {
+  const rivelate = new Set(scena.statoMappa.rivelate);
+  const luoghi = scena.def.aree.filter((a) => a.tipo === 'luogo' && rivelate.has(a.id));
+  if (!luoghi.length) return;
+  const m = ctx.getTransform();
+  const dpr = window.devicePixelRatio || 1;
+  const r = Math.min(22 * dpr, Math.max(12 * dpr, 0.32 * v.scala));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.textAlign = 'center';
+  for (const a of luoghi) {
+    const [x, y] = a.etichetta ?? centroide(a.poligono);
+    const q = m.transformPoint(new DOMPoint(x, y));
+    if (q.x < -200 * dpr || q.y < -100 * dpr || q.x > w + 200 * dpr || q.y > h + 100 * dpr) continue;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = r * 0.5;
+    ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#7a2e1a'; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = r * 0.15; ctx.strokeStyle = '#f3e3bd'; ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff8e6';
+    ctx.font = `bold ${r * 1.1}px system-ui, sans-serif`;
+    ctx.fillText(String(a.numero ?? a.id), q.x, q.y + r * 0.05);
+    ctx.textBaseline = 'bottom';
+    ctx.font = `bold ${r * 1.15}px Georgia, 'Times New Roman', serif`;
+    ctx.lineJoin = 'round'; ctx.lineWidth = r * 0.35; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+    ctx.strokeText(a.nome, q.x, q.y - r * 1.25);
+    ctx.fillStyle = '#ffe9b8';
+    ctx.fillText(a.nome, q.x, q.y - r * 1.25);
+    ctx.restore();
+  }
+  ctx.setTransform(m);
 }
 
 // Icona di pergamena sulle aree già esplorate che hanno note nel diario.
@@ -291,7 +327,16 @@ async function ricevi(s) {
   if (url !== urlImmagine) {
     urlImmagine = url;
     immagine = null;
-    const img = await caricaImmagine(url);
+    let img;
+    try {
+      img = await caricaImmagineMappa(s.cartella, s.def);
+    } catch (e) {
+      if (url !== urlImmagine) return;
+      urlImmagine = null; // riprova al prossimo messaggio del master
+      attesa.textContent = `${e.message}. Caricala dalla vista del master.`;
+      attesa.style.display = '';
+      return;
+    }
     if (url !== urlImmagine) return;
     immagine = img;
   }

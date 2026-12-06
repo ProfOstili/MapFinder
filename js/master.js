@@ -1,7 +1,10 @@
 // Vista del master: controlla cosa vedono i giocatori sulla TV.
 
 import { CONFIG } from './config.js';
-import { caricaIndice, caricaDefinizione, caricaImmagine, trovaMappa } from './dati.js';
+import {
+  caricaIndice, caricaDefinizione, trovaMappa, caricaImmagineMappa, ImmagineMancante, salvaImmagineLocale,
+  chiaveImmagineLocale, dimenticaImmagineLocale,
+} from './dati.js';
 import { puntoInPoligono, centroide, riquadro, ruota, tracciaPoligono } from './geometria.js';
 import { creaTelaNebbia, calcolaNebbia } from './nebbia.js';
 import {
@@ -84,6 +87,8 @@ function collegamentoSotto(p) {
   return (app.def.collegamenti ?? []).find((c) => Math.hypot(c.pos[0] - p[0], c.pos[1] - p[1]) < Math.max(0.8, 14 / app.vista.s));
 }
 
+const nomeArea = (a) => (a.numero != null ? `${a.numero} · ${a.nome}` : a.nome);
+
 function posizioneEtichetta(a) { return a.etichetta ?? centroide(a.poligono); }
 
 // Dimensione della TV in quadretti (larghezza, altezza dello schermo, non ruotate).
@@ -128,7 +133,7 @@ function datiCartiglio() {
   const a = app.def.aree.find((x) => x.id === app.cartiglio);
   if (!a || !statoMappa().rivelate.includes(a.id)) return null;
   const voci = noteArea(app.stato, app.def.id, a.id).map(({ data, autore, testo }) => ({ data: dataLeggibile(data), autore, testo }));
-  return voci.length ? { area: a.id, titolo: `Diario di viaggio · ${a.nome}`, voci } : null;
+  return voci.length ? { area: a.id, titolo: `Diario di viaggio · ${nomeArea(a)}`, voci } : null;
 }
 
 canale.onmessage = (e) => {
@@ -221,7 +226,7 @@ function disegna() {
 
   // Contorni delle aree
   for (const a of app.def.aree) {
-    if (a.livello === 0 && !modifica) continue;
+    if ((a.livello === 0 || a.tipo === 'luogo') && !modifica) continue;
     const vis = rivelate.has(a.id);
     tracciaPoligono(ctx, a.poligono);
     ctx.lineWidth = (a.tipo === 'segreto' ? 2 : 1.25) * px;
@@ -245,6 +250,18 @@ function disegna() {
     if (a.livello === 0 && !modifica) continue;
     const [x, y] = posizioneEtichetta(a);
     const vis = rivelate.has(a.id);
+    if (a.tipo === 'luogo') {
+      disegnaLuogo(ctx, a, x, y, px, vis);
+      const n = note[a.id];
+      if (n) {
+        ctx.font = `bold ${10 * px}px system-ui, sans-serif`;
+        ctx.fillStyle = 'rgba(233,216,176,.95)';
+        const t = `📜${n}`; const nw = ctx.measureText(t).width + 6 * px;
+        ctx.beginPath(); ctx.roundRect(x + 13 * px, y - 8 * px, nw, 16 * px, 4 * px); ctx.fill();
+        ctx.fillStyle = '#3b2a12'; ctx.fillText(t, x + 13 * px + nw / 2, y + 0.5 * px);
+      }
+      continue;
+    }
     const fs = (a.tipo === 'segreto' ? 11 : 13) * px;
     ctx.font = `bold ${fs}px system-ui, sans-serif`;
     const testo = a.tipo === 'segreto' ? a.id : a.id;
@@ -320,6 +337,26 @@ function disegna() {
   if (modifica) app.editor.disegna(ctx, px);
 }
 
+// Luogo di una mappa di città: bollino col numero e nome sopra (tenue se non ancora mostrato).
+function disegnaLuogo(c, a, x, y, px, vis) {
+  const r = 11 * px;
+  c.save();
+  c.globalAlpha = vis ? 1 : 0.55;
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+  c.fillStyle = vis ? '#7a2e1a' : '#333';
+  c.fill();
+  c.lineWidth = 2 * px; c.strokeStyle = vis ? '#f3e3bd' : '#999'; c.stroke();
+  c.fillStyle = '#fff';
+  c.font = `bold ${12 * px}px system-ui, sans-serif`;
+  c.fillText(String(a.numero ?? a.id), x, y + 0.5 * px);
+  c.font = `bold ${11 * px}px system-ui, sans-serif`;
+  c.lineWidth = 3 * px; c.strokeStyle = 'rgba(0,0,0,.85)';
+  c.strokeText(a.nome, x, y - r - 8 * px);
+  c.fillStyle = vis ? '#ffe9b8' : '#ccc';
+  c.fillText(a.nome, x, y - r - 8 * px);
+  c.restore();
+}
+
 function adattaVista() {
   const r = tela.getBoundingClientRect();
   const { colonne, righe } = app.def.griglia;
@@ -373,8 +410,9 @@ function pannelloAree(p) {
   const rivelate = new Set(sm.rivelate);
   const note = conteggiMappa(app.stato, app.def.id);
   const gruppi = [
+    ['Luoghi', app.def.aree.filter((a) => a.tipo === 'luogo')],
     // Stanze ed esterni in un'unica lista in ordine (A1, A2, A3 … A17, A18 …).
-    ['Aree', app.def.aree.filter((a) => a.tipo !== 'segreto')],
+    ['Aree', app.def.aree.filter((a) => a.tipo !== 'segreto' && a.tipo !== 'luogo')],
     ['Porte segrete', app.def.aree.filter((a) => a.tipo === 'segreto')],
   ];
   for (const [titolo, aree] of gruppi) {
@@ -391,7 +429,7 @@ function pannelloAree(p) {
       });
       const centra = h('button', { textContent: '⌖', title: 'Centra la TV su questa area',
         onclick: (e) => { e.stopPropagation(); centraTV(posizioneEtichetta(a)); } });
-      riga.append(h('span', { className: 'punto' }), h('span', { className: 'nome', textContent: a.nome }), diario, centra);
+      riga.append(h('span', { className: 'punto' }), h('span', { className: 'nome', textContent: nomeArea(a) }), diario, centra);
       riga.onclick = () => alterna(a);
       sez.append(riga);
     }
@@ -446,7 +484,7 @@ function pannelloNote(p, a) {
   const sez = h('div', { className: 'sezione diario' });
   sez.append(
     h('button', { className: 'indietro', textContent: '← Aree', onclick: () => { app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); } }),
-    h('h3', { textContent: `Diario · ${a.nome}` }),
+    h('h3', { textContent: `Diario · ${nomeArea(a)}` }),
   );
 
   // Mostra sulla TV
@@ -760,7 +798,15 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   } else {
     def = await caricaDefinizione(voce.cartella);
   }
-  const immagine = await caricaImmagine(voce.cartella + def.immagine);
+  let immagine;
+  try {
+    immagine = await caricaImmagineMappa(voce.cartella, def);
+  } catch (e) {
+    if (!(e instanceof ImmagineMancante)) throw e;
+    if (!(await chiediImmagineLocale(voce, def))) return;
+    return apriMappa(mappaId, { segna });
+  }
+  if (app.def && app.def.id !== def.id) app.mappaPrecedente = app.def.id;
   if (app.def?.id !== def.id) { app.cartiglio = null; app.areaNote = null; app.notaInModifica = null; }
   app.mappa = voce;
   app.def = def;
@@ -777,7 +823,61 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   ridisegna();
   inviaScena(true);
   aggiornaPannello();
+  aggiornaPulsantiMappe();
   if (cambiata && segna) app.salvataggio.segnaModifica();
+}
+
+// Chiede al master il file di una mappa che resta solo nel browser. true se caricato.
+function chiediImmagineLocale(voce, def) {
+  const dlg = $('dlgMappaLocale');
+  $('mappaLocaleTitolo').textContent = `Carica la mappa: ${voce.nome}`;
+  return new Promise((fine) => {
+    let esito = false;
+    $('sceltaMappaLocale').onclick = () => $('fileMappaLocale').click();
+    $('annullaMappaLocale').onclick = () => dlg.close();
+    $('fileMappaLocale').onchange = async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        await salvaImmagineLocale(chiaveImmagineLocale(voce.cartella, def), f);
+        dimenticaImmagineLocale(voce.cartella, def);
+        esito = true;
+        avviso('Mappa salvata in questo browser');
+        dlg.close();
+      } catch (err) {
+        avviso(`Non riesco a salvare l'immagine: ${err.message}`, true);
+      }
+    };
+    dlg.onclose = () => fine(esito);
+    dlg.showModal();
+  });
+}
+
+// Pulsanti in alto a destra per le mappe "rapide" (es. la città): il secondo clic torna indietro.
+function popolaPulsantiMappe() {
+  const box = $('pulsantiMappe');
+  box.replaceChildren();
+  for (const m of app.avventura?.mappe ?? []) {
+    if (!m.pulsante) continue;
+    const b = document.createElement('button');
+    b.textContent = m.pulsante;
+    b.dataset.mappa = m.id;
+    b.className = 'interruttore';
+    b.title = `Mostra la mappa: ${m.nome} (di nuovo per tornare indietro)`;
+    b.onclick = () => {
+      if (app.def?.id === m.id) {
+        const indietro = app.mappaPrecedente && app.mappaPrecedente !== m.id ? app.mappaPrecedente : app.avventura.mappe.find((x) => !x.pulsante)?.id;
+        if (indietro) apriMappa(indietro);
+      } else apriMappa(m.id);
+    };
+    box.append(b);
+  }
+  aggiornaPulsantiMappe();
+}
+
+function aggiornaPulsantiMappe() {
+  for (const b of $('pulsantiMappe').children) b.classList.toggle('attivo', b.dataset.mappa === app.def?.id);
 }
 
 function vaiACollegamento(c) {
@@ -873,9 +973,12 @@ async function caricaAvventura(avvId, mappaId) {
   } else {
     app.stato = statoVuoto(app.avventura.id);
   }
+  popolaPulsantiMappe();
   const primo = app.avventura.mappe[0].id;
   const scelta = mappaId ?? (trovaMappa(app.indice, app.avventura.id, app.stato.mappaAttiva) ? app.stato.mappaAttiva : primo);
   await apriMappa(scelta, { segna: !!mappaId });
+  // Se la mappa salvata non si è aperta (es. immagine locale non caricata), apri la prima.
+  if (!app.def) await apriMappa(app.avventura.mappe.find((m) => !m.pulsante)?.id ?? primo, { segna: false });
   aggiornaSalvataggio();
 }
 

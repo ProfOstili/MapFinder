@@ -27,6 +27,8 @@ con le miniature sopra, nascondendo le aree inesplorate. Il master decide cosa r
 | Salvataggio | `stato/<avventura>.json` sul branch orfano `stato`, via API GitHub con token fine-grained nel browser. Timer di 10 minuti che parte solo con modifiche non salvate, "Salva ora", copia locale di riserva, avviso alla chiusura, esporta/importa. Un solo stato per avventura. |
 | Aree modificate | "Salva aree" scrive `aree.json` sul branch principale (manuale). |
 | Diario di viaggio | Note dei personaggi per area, con data e autore (elenco di nomi ricordato, predefinito "Gruppo"). Per ora le scrive solo il master; tutti leggono tutto. Sulla TV: icona di pergamena sulle aree rivelate con note e cartiglio a richiesta ("Mostra sulla TV"). Scheda "Diario" con tutte le note. Salvate nello stato della partita. Fase 2 (da fare): note scritte dai giocatori dal telefono. |
+| Mappe a pagamento | Le mappe ufficiali (es. Otari) non vanno nel repo pubblico: `aree.json` ha `"immagineLocale": true` e l'immagine sta nell'IndexedDB del browser del master, caricata una volta da file. In `indice.json` il campo `pulsante` crea il pulsante rapido in alto a destra. |
+| Luoghi | Tipo di area `luogo` (con `numero`): non oscura nulla; quando è rivelato la TV mostra il numero e il nome sopra. |
 | Fuori dall'MVP | Segnalini, iniziativa, linea di vista, effetti, più slot di salvataggio. |
 
 ## Formato `aree.json`
@@ -95,6 +97,7 @@ Coordinate in **quadretti** (0,0 = angolo in alto a sinistra della mappa), indip
 | AV – Livello 1, Rovine di Pallidaluce | 44×57 | A1–A24, isola nord, S1–S3. Tutto buio all'inizio. Collegamenti verso A25 e livello 2 (B1, B6). |
 | AV – A25, Cima della torre | 13×12 | Inserto della mappa del livello 1. |
 | AV – Livello 2, Alloggi della servitù | 34×42 | B1–B35 (B8a/B8b stanzini, B9c celle), corridoi K1–K3, porte segrete S1–S7. Tutto buio all'inizio. Collegamenti verso A21/A12 (livello 1); C1, C7, C10, C22 in attesa del livello 3. |
+| AV – Otari (città) | 15×19,6 | Mappa ufficiale, immagine solo nel browser. Luoghi L1–L20 (numeri 1–20 della legenda), tutti nascosti all'inizio; mappa tutta visibile. Collegamento al Forte Pallidaluce (livello 1). |
 
 ## Aggiungere una nuova mappa
 
