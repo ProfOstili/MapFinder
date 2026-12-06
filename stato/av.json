@@ -1,7 +1,7 @@
 {
  "versione": 1,
  "avventura": "av",
- "mappaAttiva": "livello1",
+ "mappaAttiva": "otari",
  "mappe": {
   "livello1": {
    "rivelate": [
@@ -34,9 +34,27 @@
     "cy": 27.75,
     "rot": 270
    }
+  },
+  "otari": {
+   "rivelate": [
+    "OTARI",
+    "L17",
+    "L19"
+   ],
+   "tratti": [],
+   "ultimoCambio": {
+    "L17": 1,
+    "L19": 2
+   },
+   "seq": 2,
+   "vista": {
+    "cx": 5,
+    "cy": 13.5,
+    "rot": 90
+   }
   }
  },
- "aggiornato": "2026-12-06T21:09:04.391Z",
+ "aggiornato": "2026-12-06T21:42:55.584Z",
  "diario": [
   {
    "id": "nmxcbzzwhel44",
@@ -64,6 +82,24 @@
    "autore": "Gruppo",
    "data": "2026-12-06",
    "creato": "2026-12-06T21:08:51.711Z"
+  },
+  {
+   "id": "nmxcd9k1lw97r",
+   "mappa": "otari",
+   "area": "L17",
+   "testo": "Q1: trovare Lasda figlio locandiera",
+   "autore": "Gruppo",
+   "data": "2026-12-06",
+   "creato": "2026-12-06T21:41:42.201Z"
+  },
+  {
+   "id": "nmxcd9yj4ksuo",
+   "mappa": "otari",
+   "area": "L19",
+   "testo": "Stagno dei druidi",
+   "autore": "Gruppo",
+   "data": "2026-12-06",
+   "creato": "2026-12-06T21:42:00.976Z"
   }
  ],
  "autori": [
