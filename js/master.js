@@ -11,6 +11,10 @@ import { GitHub, leggiToken, scriviToken } from './github.js';
 import { Salvataggio } from './salvataggio.js';
 import { leggiCalibrazione, scriviCalibrazione, pxPerQuadretto, limitaZoom } from './calibrazione.js';
 import { Editor } from './editor.js';
+import {
+  assicuraDiario, noteArea, conteggiMappa, aggiungiNota, eliminaNota, ricordaAutore, rinominaAreaNelDiario,
+  piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
+} from './diario.js';
 
 const $ = (id) => document.getElementById(id);
 const tela = $('tela');
@@ -35,6 +39,11 @@ const app = {
   vista: { s: 10, ox: 0, oy: 0 }, // vista del master: schermo = p * s + o (pixel CSS)
   salvataggio: null,
   editor: null,
+  scheda: 'aree',           // pannello laterale: 'aree' | 'diario'
+  areaNote: null,           // id dell'area di cui il pannello mostra le note
+  cartiglio: null,          // id dell'area le cui note sono mostrate sulla TV
+  bozzaNota: { testo: '', autore: AUTORE_PREDEFINITO, data: '' },
+  notaInModifica: null,     // id della nota in corso di modifica
 };
 
 // ---------------------------------------------------------------- avvisi
@@ -104,11 +113,21 @@ function inviaScena(istantaneo = false) {
   const messaggio = () => ({
     tipo: 'scena', def: app.def, cartella: app.mappa.cartella, statoMappa: statoMappa(),
     calibrazione: app.calibrazione, panoramica: app.panoramica, mostraCalibrazione: app.mostraCalibrazione, istantaneo,
+    note: conteggiMappa(app.stato, app.def.id), cartiglio: datiCartiglio(),
   });
   if (istantaneo) { canale.postMessage(messaggio()); return; }
   if (invioPianificato) return;
   invioPianificato = true;
   requestAnimationFrame(() => { invioPianificato = false; canale.postMessage(messaggio()); });
+}
+
+// Note da mostrare sulla TV: solo se l'area è già stata rivelata.
+function datiCartiglio() {
+  if (!app.cartiglio) return null;
+  const a = app.def.aree.find((x) => x.id === app.cartiglio);
+  if (!a || !statoMappa().rivelate.includes(a.id)) return null;
+  const voci = noteArea(app.stato, app.def.id, a.id).map(({ data, autore, testo }) => ({ data: dataLeggibile(data), autore, testo }));
+  return voci.length ? { area: a.id, titolo: `Diario di viaggio · ${a.nome}`, voci } : null;
 }
 
 canale.onmessage = (e) => {
@@ -211,8 +230,14 @@ function disegna() {
     ctx.stroke();
   }
   ctx.setLineDash([]);
+  const aperta = app.areaNote && app.def.aree.find((a) => a.id === app.areaNote);
+  if (aperta && !modifica) {
+    tracciaPoligono(ctx, aperta.poligono);
+    ctx.lineWidth = 3 * px; ctx.strokeStyle = 'rgba(233,216,176,.95)'; ctx.stroke();
+  }
 
-  // Etichette
+  // Etichette (con il numero di note del diario)
+  const note = conteggiMappa(app.stato, app.def.id);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const a of app.def.aree) {
@@ -229,6 +254,17 @@ function disegna() {
     ctx.fill();
     ctx.fillStyle = a.tipo === 'segreto' ? '#f0b5f8' : vis ? '#fff' : '#aaa';
     ctx.fillText(testo, x, y + 0.5 * px);
+    const n = note[a.id];
+    if (n) {
+      const nx = x + tw / 2 + 2 * px, ny = y - fs * 0.75;
+      const t = `📜${n}`;
+      ctx.font = `bold ${10 * px}px system-ui, sans-serif`;
+      const nw = ctx.measureText(t).width + 6 * px;
+      ctx.fillStyle = app.cartiglio === a.id ? 'rgba(217,164,65,.95)' : 'rgba(233,216,176,.92)';
+      ctx.beginPath(); ctx.roundRect(nx, ny, nw, fs * 1.5, 4 * px); ctx.fill();
+      ctx.fillStyle = '#3b2a12';
+      ctx.fillText(t, nx + nw / 2, y + 0.5 * px);
+    }
   }
 
   // Collegamenti ad altre mappe
@@ -294,41 +330,230 @@ new ResizeObserver(() => ridisegna()).observe(tela);
 
 // ---------------------------------------------------------------- pannello laterale
 
+// Piccolo aiuto per creare elementi: h('div', { className: 'x', onclick }, figli...)
+function h(tag, prop = {}, ...figli) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(prop)) if (v !== undefined) el[k] = v;
+  el.append(...figli.filter((f) => f != null));
+  return el;
+}
+
 function aggiornaPannello() {
   if (!app.def) return;
   if (app.modo === 'modifica') { app.editor.aggiornaPannello($('pannello')); return; }
   const p = $('pannello');
+  const attivo = document.activeElement;
+  // Non ricostruire il pannello mentre si scrive una nota: si perderebbe il cursore.
+  if (attivo && p.contains(attivo) && attivo.matches('textarea, input[type=text], input[type=date]')) {
+    aggiornaPannello.rimandato = true;
+    return;
+  }
+  aggiornaPannello.rimandato = false;
+  const scroll = p.scrollTop;
+  p.replaceChildren();
+  const schede = h('div', { className: 'schede' });
+  for (const [id, testo] of [['aree', 'Aree'], ['diario', `Diario (${assicuraDiario(app.stato).length})`]]) {
+    schede.append(h('button', {
+      textContent: testo,
+      className: app.scheda === id && !app.areaNote ? 'attivo' : '',
+      onclick: () => { app.scheda = id; app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); },
+    }));
+  }
+  p.append(schede);
+  const area = app.areaNote && app.def.aree.find((x) => x.id === app.areaNote);
+  if (area) pannelloNote(p, area);
+  else if (app.scheda === 'diario') pannelloDiario(p);
+  else pannelloAree(p);
+  p.scrollTop = scroll;
+}
+
+function pannelloAree(p) {
   const sm = statoMappa();
   const rivelate = new Set(sm.rivelate);
+  const note = conteggiMappa(app.stato, app.def.id);
   const gruppi = [
     ['Stanze', app.def.aree.filter((a) => a.tipo === 'stanza')],
     ['Esterni', app.def.aree.filter((a) => a.tipo === 'esterno')],
     ['Porte segrete', app.def.aree.filter((a) => a.tipo === 'segreto')],
   ];
-  p.replaceChildren();
   for (const [titolo, aree] of gruppi) {
     if (!aree.length) continue;
-    const sez = document.createElement('div');
-    sez.className = 'sezione';
-    sez.innerHTML = `<h3>${titolo}</h3>`;
+    const sez = h('div', { className: 'sezione' }, h('h3', { textContent: titolo }));
     for (const a of [...aree].sort((x, y) => naturale(x.id, y.id))) {
-      const riga = document.createElement('div');
-      riga.className = 'area' + (rivelate.has(a.id) ? ' rivelata' : '');
-      riga.title = 'Clic: rivela/nascondi';
-      const punto = document.createElement('span'); punto.className = 'punto';
-      const nome = document.createElement('span'); nome.className = 'nome'; nome.textContent = a.nome;
-      const centra = document.createElement('button'); centra.textContent = '⌖'; centra.title = 'Centra la TV su questa area';
-      centra.onclick = (e) => { e.stopPropagation(); centraTV(posizioneEtichetta(a)); };
-      riga.append(punto, nome, centra);
+      const riga = h('div', { className: 'area' + (rivelate.has(a.id) ? ' rivelata' : ''), title: 'Clic: rivela/nascondi' });
+      const n = note[a.id] ?? 0;
+      const diario = h('button', {
+        className: 'bottone-note' + (n ? ' con-note' : ''),
+        textContent: n ? `📜 ${n}` : '📜',
+        title: n ? `Diario: ${n} not${n === 1 ? 'a' : 'e'}` : 'Scrivi nel diario',
+        onclick: (e) => { e.stopPropagation(); apriNote(a.id); },
+      });
+      const centra = h('button', { textContent: '⌖', title: 'Centra la TV su questa area',
+        onclick: (e) => { e.stopPropagation(); centraTV(posizioneEtichetta(a)); } });
+      riga.append(h('span', { className: 'punto' }), h('span', { className: 'nome', textContent: a.nome }), diario, centra);
       riga.onclick = () => alterna(a);
       sez.append(riga);
     }
     p.append(sez);
   }
-  const info = document.createElement('p');
-  info.className = 'nota';
-  info.textContent = `Rivelate: ${sm.rivelate.length} su ${app.def.aree.length}. Tratti di pennello: ${sm.tratti.length}.`;
-  p.append(info);
+  p.append(h('p', { className: 'nota',
+    textContent: `Rivelate: ${sm.rivelate.length} su ${app.def.aree.length}. Tratti di pennello: ${sm.tratti.length}.` }));
+}
+
+function apriNote(areaId) {
+  app.areaNote = areaId;
+  app.notaInModifica = null;
+  aggiornaPannello();
+  ridisegna();
+}
+
+function mostraCartiglio(areaId) {
+  app.cartiglio = areaId;
+  inviaScena(true);
+  ridisegna();
+  aggiornaPannello();
+}
+
+function selettoreAutore(valore, onchange) {
+  const sel = h('select');
+  for (const nome of app.stato.autori) sel.append(h('option', { value: nome, textContent: nome, selected: nome === valore }));
+  sel.append(h('option', { value: '__nuovo', textContent: 'Nuovo nome…' }));
+  sel.onchange = () => {
+    if (sel.value === '__nuovo') {
+      const nome = prompt('Nome del personaggio o del giocatore:')?.trim();
+      if (nome) { ricordaAutore(app.stato, nome); app.salvataggio.segnaModifica(); }
+      const scelto = nome || valore;
+      sel.replaceWith(selettoreAutore(scelto, onchange));
+      onchange(scelto);
+      return;
+    }
+    onchange(sel.value);
+  };
+  return sel;
+}
+
+function diarioCambiato() {
+  app.salvataggio.segnaModifica();
+  ridisegna();
+  inviaScena();
+  aggiornaPannello();
+}
+
+function pannelloNote(p, a) {
+  const rivelata = statoMappa().rivelate.includes(a.id);
+  const note = noteArea(app.stato, app.def.id, a.id);
+  const sez = h('div', { className: 'sezione diario' });
+  sez.append(
+    h('button', { className: 'indietro', textContent: '← Aree', onclick: () => { app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); } }),
+    h('h3', { textContent: `Diario · ${a.nome}` }),
+  );
+
+  // Mostra sulla TV
+  const sullaTV = app.cartiglio === a.id;
+  const tv = h('button', {
+    className: 'mostra-tv' + (sullaTV ? ' attivo' : ''),
+    textContent: sullaTV ? 'Nascondi dalla TV' : 'Mostra sulla TV',
+    disabled: !note.length || (!rivelata && !sullaTV),
+    onclick: () => mostraCartiglio(sullaTV ? null : a.id),
+  });
+  sez.append(tv);
+  if (!rivelata) sez.append(h('p', { className: 'nota', textContent: 'Area ancora buia: le sue note non compaiono sulla TV finché non la riveli.' }));
+
+  // Elenco delle note
+  if (!note.length) sez.append(h('p', { className: 'nota', textContent: 'Nessuna nota per quest\'area.' }));
+  for (const n of note) {
+    if (app.notaInModifica === n.id) { sez.append(moduloNota(a, n)); continue; }
+    sez.append(h('div', { className: 'voce-diario' },
+      h('div', { className: 'intestazione' },
+        h('span', { className: 'data', textContent: dataLeggibile(n.data) }),
+        h('span', { className: 'autore', textContent: n.autore }),
+        h('button', { textContent: '✎', title: 'Modifica', onclick: () => { app.notaInModifica = n.id; aggiornaPannello(); } }),
+        h('button', { textContent: '🗑', title: 'Elimina', onclick: () => {
+          if (!confirm('Eliminare questa nota dal diario?')) return;
+          eliminaNota(app.stato, n.id);
+          diarioCambiato();
+        } }),
+      ),
+      h('div', { className: 'testo', textContent: n.testo }),
+    ));
+  }
+  if (!app.notaInModifica) sez.append(moduloNota(a, null));
+  p.append(sez);
+}
+
+// Modulo per scrivere una nuova nota (nota = null) o modificarne una esistente.
+function moduloNota(a, nota) {
+  const b = nota ? { testo: nota.testo, autore: nota.autore, data: nota.data } : app.bozzaNota;
+  if (!b.data) b.data = oggi();
+  const testo = h('textarea', { rows: 4, placeholder: 'Cosa hanno scoperto o vissuto qui i personaggi?', value: b.testo });
+  testo.oninput = () => { b.testo = testo.value; };
+  const data = h('input', { type: 'date', value: b.data });
+  data.onchange = () => { b.data = data.value || oggi(); };
+  const fine = () => { if (aggiornaPannello.rimandato) setTimeout(aggiornaPannello); };
+  testo.onblur = fine; data.onblur = fine;
+  const conferma = h('button', { className: 'primario', textContent: nota ? 'Salva nota' : 'Aggiungi al diario' });
+  conferma.onclick = () => {
+    if (!b.testo.trim()) { avviso('Scrivi prima il testo della nota', true); testo.focus(); return; }
+    if (nota) {
+      Object.assign(nota, { testo: b.testo.trim(), autore: b.autore, data: b.data || oggi() });
+      app.notaInModifica = null;
+    } else {
+      aggiungiNota(app.stato, { mappa: app.def.id, area: a.id, ...b });
+      app.bozzaNota = { testo: '', autore: b.autore, data: '' };
+    }
+    document.activeElement?.blur();
+    diarioCambiato();
+  };
+  const modulo = h('div', { className: 'modulo-nota' },
+    h('h3', { textContent: nota ? 'Modifica nota' : 'Nuova nota' }),
+    testo,
+    h('div', { className: 'riga' },
+      selettoreAutore(b.autore, (v) => { b.autore = v; }),
+      data,
+    ),
+    h('div', { className: 'riga' }, conferma,
+      nota ? h('button', { textContent: 'Annulla', onclick: () => { app.notaInModifica = null; aggiornaPannello(); } }) : null),
+  );
+  return modulo;
+}
+
+function pannelloDiario(p) {
+  const note = [...assicuraDiario(app.stato)].sort(piuRecentiPrima);
+  const sez = h('div', { className: 'sezione diario' }, h('h3', { textContent: 'Diario di viaggio' }));
+  if (!note.length) {
+    sez.append(h('p', { className: 'nota', textContent: 'Il diario è vuoto. Apri un\'area (pulsante 📜 nella scheda Aree) per scrivere la prima nota.' }));
+  }
+  const nomiMappe = Object.fromEntries(app.avventura.mappe.map((m) => [m.id, m.nome]));
+  let giorno = null;
+  for (const n of note) {
+    if (n.data !== giorno) { giorno = n.data; sez.append(h('div', { className: 'giorno', textContent: dataLeggibile(n.data) })); }
+    const voce = h('div', { className: 'voce-diario cliccabile', title: 'Apri quest\'area' },
+      h('div', { className: 'intestazione' },
+        h('span', { className: 'luogo', textContent: n.area }),
+        h('span', { className: 'autore', textContent: n.autore }),
+      ),
+      h('div', { className: 'testo', textContent: n.testo }),
+      n.mappa !== app.def.id ? h('div', { className: 'nota', textContent: nomiMappe[n.mappa] ?? n.mappa }) : null,
+    );
+    voce.onclick = async () => {
+      if (n.mappa !== app.def.id) {
+        if (!trovaMappa(app.indice, app.avventura.id, n.mappa)) { avviso('Mappa non trovata', true); return; }
+        await apriMappa(n.mappa);
+      }
+      const a = app.def.aree.find((x) => x.id === n.area);
+      if (a) { apriNote(a.id); centraVistaMaster(posizioneEtichetta(a)); }
+    };
+    sez.append(voce);
+  }
+  p.append(sez);
+}
+
+// Porta l'area al centro della vista del master (non della TV).
+function centraVistaMaster([x, y]) {
+  const r = tela.getBoundingClientRect();
+  app.vista.ox = r.width / 2 - x * app.vista.s;
+  app.vista.oy = r.height / 2 - y * app.vista.s;
+  ridisegna();
 }
 
 // ---------------------------------------------------------------- interazione col mouse
@@ -535,8 +760,10 @@ async function apriMappa(mappaId, { segna = true } = {}) {
     def = await caricaDefinizione(voce.cartella);
   }
   const immagine = await caricaImmagine(voce.cartella + def.immagine);
+  if (app.def?.id !== def.id) { app.cartiglio = null; app.areaNote = null; app.notaInModifica = null; }
   app.mappa = voce;
   app.def = def;
+  assicuraDiario(app.stato);
   app.immagine = immagine;
   app.nebbia = creaTelaNebbia(def);
   app.editor.apri(def, !!bozza);
@@ -807,6 +1034,10 @@ app.editor = new Editor({
   avviso,
   ridisegna,
   statoMappa,
+  rinominaNelDiario: (vecchio, nuovo) => {
+    rinominaAreaNelDiario(app.stato, app.def.id, vecchio, nuovo);
+    if (app.cartiglio === vecchio) app.cartiglio = nuovo;
+  },
   areeCambiate: () => {
     calcolaNebbia(app.nebbia, app.def, statoMappa());
     ridisegna();

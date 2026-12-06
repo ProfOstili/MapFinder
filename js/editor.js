@@ -219,6 +219,7 @@ export class Editor {
     const sm = this.api.statoMappa();
     sm.rivelate = sm.rivelate.map((id) => (id === a.id ? nuovoId : id));
     if (a.id in sm.ultimoCambio) { sm.ultimoCambio[nuovoId] = sm.ultimoCambio[a.id]; delete sm.ultimoCambio[a.id]; }
+    this.api.rinominaNelDiario?.(a.id, nuovoId);
     if (a.nome === a.id) a.nome = nuovoId;
     a.id = nuovoId;
     this.sel = nuovoId;

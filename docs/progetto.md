@@ -26,6 +26,7 @@ con le miniature sopra, nascondendo le aree inesplorate. Il master decide cosa r
 | Collegamenti | Icone "Verso A25/B1/B6" che aprono la mappa collegata. |
 | Salvataggio | `stato/<avventura>.json` sul branch orfano `stato`, via API GitHub con token fine-grained nel browser. Timer di 10 minuti che parte solo con modifiche non salvate, "Salva ora", copia locale di riserva, avviso alla chiusura, esporta/importa. Un solo stato per avventura. |
 | Aree modificate | "Salva aree" scrive `aree.json` sul branch principale (manuale). |
+| Diario di viaggio | Note dei personaggi per area, con data e autore (elenco di nomi ricordato, predefinito "Gruppo"). Per ora le scrive solo il master; tutti leggono tutto. Sulla TV: icona di pergamena sulle aree rivelate con note e cartiglio a richiesta ("Mostra sulla TV"). Scheda "Diario" con tutte le note. Salvate nello stato della partita. Fase 2 (da fare): note scritte dai giocatori dal telefono. |
 | Fuori dall'MVP | Segnalini, iniziativa, linea di vista, effetti, più slot di salvataggio. |
 
 ## Formato `aree.json`
@@ -76,9 +77,16 @@ Coordinate in **quadretti** (0,0 = angolo in alto a sinistra della mappa), indip
       "ultimoCambio": { "A1": 3 }, "seq": 4,
       "vista": { "cx": 20, "cy": 48, "rot": 90 }
     }
-  }
+  },
+  "diario": [
+    { "id": "nm3x1abcd", "mappa": "livello1", "area": "A2", "testo": "Statua spezzata…",
+      "autore": "Gruppo", "data": "2026-12-06", "creato": "2026-12-06T19:05:00.000Z" }
+  ],
+  "autori": ["Gruppo", "Valeros"]
 }
 ```
+
+`diario` e `autori` sono facoltativi: gli stati salvati prima del diario restano validi.
 
 ## Mappe presenti
 

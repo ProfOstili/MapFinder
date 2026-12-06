@@ -11,8 +11,10 @@ button, select { background: #2a2e35; border: 1px solid var(--bordo); border-rad
 button:hover { border-color: #555b66; }
 button.attivo, button.interruttore.attivo { background: var(--accento); color: #1a1a1a; border-color: var(--accento); }
 button.pericolo { border-color: #6b2f2c; color: #f0a19c; }
+button.primario { background: #3d4f2a; border-color: #5a7a3a; }
 button:disabled { opacity: .5; cursor: default; }
-input[type=number], input[type=text], input[type=password] { background: #121418; border: 1px solid var(--bordo); border-radius: 6px; padding: 5px 8px; }
+input[type=number], input[type=text], input[type=password], input[type=date] { background: #121418; border: 1px solid var(--bordo); border-radius: 6px; padding: 5px 8px; }
+input[type=date] { color-scheme: dark; }
 
 #barra { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 12px; background: var(--pannello); border-bottom: 1px solid var(--bordo); }
 .gruppo { display: flex; gap: 6px; align-items: center; }
@@ -70,3 +72,26 @@ dialog a { color: var(--accento); }
 .zoomtv button:first-child { border-radius: 6px 0 0 6px; }
 .zoomtv button:last-child { border-radius: 0 6px 6px 0; }
 .zoomtv .valore { min-width: 56px; border-left: 0; border-right: 0; font-variant-numeric: tabular-nums; }
+
+/* Diario di viaggio */
+.schede { display: flex; gap: 4px; margin-bottom: 10px; }
+.schede button { flex: 1; }
+.area .bottone-note { opacity: .45; }
+.area .bottone-note.con-note { opacity: 1; background: #3a3220; border-color: #6b5420; color: #f3d48f; }
+.area:hover .bottone-note { opacity: 1; }
+.diario .indietro { margin-bottom: 8px; }
+.diario .mostra-tv { width: 100%; margin-bottom: 8px; }
+.diario .mostra-tv.attivo { background: var(--accento); color: #1a1a1a; border-color: var(--accento); }
+.voce-diario { background: #e9d8b0; color: #3b2a12; border-radius: 6px; padding: 6px 8px; margin-bottom: 8px; font-size: 13px; }
+.voce-diario .nota { color: #7a6440; margin-top: 4px; font-size: 11.5px; }
+.voce-diario.cliccabile { cursor: pointer; }
+.voce-diario.cliccabile:hover { outline: 2px solid var(--accento); }
+.voce-diario .intestazione { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #6b5330; margin-bottom: 3px; }
+.voce-diario .intestazione .autore { flex: 1; font-style: italic; }
+.voce-diario .intestazione .luogo { font-weight: bold; color: #3b2a12; }
+.voce-diario .intestazione button { padding: 0 5px; font-size: 11px; background: transparent; border: none; color: #6b5330; cursor: pointer; }
+.voce-diario .testo { white-space: pre-wrap; overflow-wrap: anywhere; }
+.diario .giorno { font-size: 12px; color: var(--accento); margin: 10px 0 4px; font-weight: bold; }
+.modulo-nota { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--bordo); padding-top: 8px; margin-top: 6px; }
+.modulo-nota textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; background: #15171b; color: var(--testo); border: 1px solid var(--bordo); border-radius: 5px; padding: 5px; }
+.modulo-nota select, .modulo-nota input[type=date] { flex: 1; min-width: 0; }

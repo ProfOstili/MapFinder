@@ -46,6 +46,21 @@ Lo stesso valore è lo **zoom TV** della barra in alto: 100% = scala reale. I va
 2. PC: `Win + K` → scegli la Fire Stick, poi `Win + P` → **Estendi**.
 3. Trascina la finestra giocatori sulla TV e premi F11. C'è circa mezzo secondo di ritardo.
 
+### Diario di viaggio
+
+Le note di viaggio dei personaggi, legate a un'area (stanze, corridoi, porte segrete).
+
+- Scheda **Aree**: il pulsante 📜 accanto a un'area apre le sue note. Scrivi il testo,
+  scegli l'autore (Gruppo o un nome già usato; *Nuovo nome…* lo aggiunge all'elenco)
+  e la data (di base oggi), poi **Aggiungi al diario**. Ogni nota si può modificare (✎) o eliminare (🗑).
+- **Mostra sulla TV** apre sulla TV un cartiglio di pergamena con le note dell'area,
+  finché non premi **Nascondi dalla TV**. Funziona solo per le aree già rivelate.
+- Sulla TV compare una piccola pergamena sulle aree esplorate che hanno note.
+  Le note delle aree ancora buie non compaiono mai.
+- Scheda **Diario**: tutte le note di tutte le mappe, dalla più recente.
+  Cliccandone una si apre la sua area.
+- Le note si salvano insieme alla partita (stesso timer e stesso file).
+
 ### Salvataggio della partita
 
 - Ogni modifica viene copiata subito nel browser (così non si perde nulla se Chrome si chiude).

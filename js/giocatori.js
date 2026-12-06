@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { caricaImmagine } from './dati.js';
 import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato } from './nebbia.js';
 import { pxPerQuadretto } from './calibrazione.js';
+import { centroide } from './geometria.js';
 
 const tela = document.getElementById('tela');
 const ctx = tela.getContext('2d');
@@ -13,6 +14,7 @@ const canale = new BroadcastChannel(CONFIG.canale);
 
 const DURATA_DISSOLVENZA = 1000;
 const DURATA_MOVIMENTO = 450;
+const DURATA_CARTIGLIO = 350;
 
 let scena = null;         // ultimo messaggio "scena" dal master
 let immagine = null;
@@ -21,6 +23,7 @@ let nebbia = null, nebbiaVecchia = null;
 let inizioDissolvenza = 0;
 let vistaAttuale = null, vistaPartenza = null, vistaArrivo = null, inizioMovimento = 0;
 let richiestaDisegno = false;
+let chiaveCartiglio = null, inizioCartiglio = 0;
 
 function dimensioni() {
   const dpr = window.devicePixelRatio || 1;
@@ -97,11 +100,152 @@ function disegna(ora) {
     ctx.drawImage(nebbiaVecchia, 0, 0, colonne, righe);
     ctx.globalAlpha = 1;
   }
+  disegnaIconeNote(v, w, h);
+  const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
+  if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
 
   if (scena.mostraCalibrazione) disegnaQuadratoProva(w, h);
 
   const inMovimento = ora - inizioMovimento < DURATA_MOVIMENTO;
-  if (inMovimento || (nebbiaVecchia && td < 1)) pianifica();
+  if (inMovimento || (nebbiaVecchia && td < 1) || (scena.cartiglio && tc < 1)) pianifica();
+}
+
+// Icona di pergamena sulle aree già esplorate che hanno note nel diario.
+function disegnaIconeNote(v, w, h) {
+  const note = scena.note ?? {};
+  const rivelate = new Set(scena.statoMappa.rivelate);
+  const m = ctx.getTransform();
+  const dpr = window.devicePixelRatio || 1;
+  const lato = Math.min(56 * dpr, Math.max(22 * dpr, 0.9 * v.scala));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const a of scena.def.aree) {
+    if (!note[a.id] || !rivelate.has(a.id)) continue;
+    const [x, y] = a.etichetta ?? centroide(a.poligono);
+    const q = m.transformPoint(new DOMPoint(x, y));
+    if (q.x < -lato || q.y < -lato || q.x > w + lato || q.y > h + lato) continue;
+    disegnaPergamena(q.x, q.y, lato, scena.cartiglio?.area === a.id);
+  }
+  ctx.setTransform(m);
+}
+
+function disegnaPergamena(x, y, lato, evidenziata) {
+  const lw = lato * 0.78, lh = lato * 0.62;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.shadowColor = 'rgba(0,0,0,.6)';
+  ctx.shadowBlur = lato * 0.25;
+  ctx.fillStyle = '#e9d8b0';
+  ctx.strokeStyle = evidenziata ? '#d9a441' : '#7a5a2a';
+  ctx.lineWidth = Math.max(1.5, lato * (evidenziata ? 0.09 : 0.05));
+  ctx.beginPath();
+  ctx.roundRect(-lw / 2, -lh / 2, lw, lh, lato * 0.06);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.stroke();
+  // rotoli alle estremità
+  ctx.fillStyle = '#c9b27f';
+  for (const sx of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(sx * lw / 2, 0, lato * 0.08, lh * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+  // righe di scrittura
+  ctx.strokeStyle = '#8a6a3a';
+  ctx.lineWidth = Math.max(1, lato * 0.035);
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-lw * 0.3, i * lh * 0.22);
+    ctx.lineTo(lw * (i === 1 ? 0.1 : 0.3), i * lh * 0.22);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function aCapo(testo, larghezza) {
+  const righe = [];
+  for (const paragrafo of String(testo).split('\n')) {
+    let riga = '';
+    for (const parola of paragrafo.split(/\s+/)) {
+      if (!parola) continue;
+      const prova = riga ? `${riga} ${parola}` : parola;
+      if (ctx.measureText(prova).width <= larghezza || !riga) riga = prova;
+      else { righe.push(riga); riga = parola; }
+    }
+    righe.push(riga);
+  }
+  return righe;
+}
+
+// Cartiglio di pergamena con le note di un'area, al centro dello schermo.
+function disegnaCartiglio(w, h, t) {
+  const c = scena.cartiglio;
+  const dpr = window.devicePixelRatio || 1;
+  const fs = Math.max(16 * dpr, Math.min(h / 34, 30 * dpr));
+  const pad = fs * 1.2;
+  const larg = Math.min(w * 0.7, fs * 34);
+  const interno = larg - pad * 2;
+  const font = (peso, k = 1) => `${peso} ${fs * k}px Georgia, 'Times New Roman', serif`;
+  const altMax = h * 0.84;
+
+  // Prepara le righe finché c'è spazio.
+  const blocchi = [];
+  let alt = pad * 2 + fs * 1.9;
+  let mostrate = 0;
+  for (const voce of c.voci) {
+    ctx.font = font('normal');
+    const righe = aCapo(voce.testo, interno);
+    const a = fs * 1.15 + righe.length * fs * 1.3 + fs * 0.7;
+    if (alt + a > altMax - fs * 1.6 && mostrate > 0) break;
+    blocchi.push({ voce, righe: alt + a > altMax ? righe.slice(0, Math.max(1, Math.floor((altMax - alt - fs * 2) / (fs * 1.3)))) : righe });
+    alt += a;
+    mostrate++;
+  }
+  const restanti = c.voci.length - mostrate;
+  if (restanti > 0) alt += fs * 1.4;
+  alt = Math.min(alt, altMax);
+
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = t;
+  const x0 = (w - larg) / 2, y0 = (h - alt) / 2 + (1 - t) * fs;
+  ctx.fillStyle = 'rgba(0,0,0,.45)';
+  ctx.fillRect(0, 0, w, h);
+  ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = fs;
+  const grad = ctx.createLinearGradient(0, y0, 0, y0 + alt);
+  grad.addColorStop(0, '#efe0bb'); grad.addColorStop(1, '#ddc897');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.roundRect(x0, y0, larg, alt, fs * 0.4); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = Math.max(2, fs * 0.12);
+  ctx.stroke();
+  // rotoli in alto e in basso
+  ctx.fillStyle = '#c9b27f';
+  for (const yy of [y0, y0 + alt]) {
+    ctx.beginPath(); ctx.roundRect(x0 - fs * 0.4, yy - fs * 0.35, larg + fs * 0.8, fs * 0.7, fs * 0.35); ctx.fill(); ctx.stroke();
+  }
+
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  let y = y0 + pad;
+  ctx.fillStyle = '#4a2f10';
+  ctx.font = font('bold', 1.15);
+  ctx.fillText(c.titolo, x0 + pad, y, interno);
+  y += fs * 1.9;
+  for (const { voce, righe } of blocchi) {
+    ctx.font = font('italic', 0.8);
+    ctx.fillStyle = '#7a5a2a';
+    ctx.fillText(`${voce.data} · ${voce.autore}`, x0 + pad, y, interno);
+    y += fs * 1.15;
+    ctx.font = font('normal');
+    ctx.fillStyle = '#2e1f0c';
+    for (const r of righe) { ctx.fillText(r, x0 + pad, y); y += fs * 1.3; }
+    y += fs * 0.7;
+  }
+  if (restanti > 0) {
+    ctx.font = font('italic', 0.85);
+    ctx.fillStyle = '#7a5a2a';
+    ctx.fillText(`…e altre ${restanti} not${restanti === 1 ? 'a' : 'e'}`, x0 + pad, y, interno);
+  }
+  ctx.restore();
 }
 
 function disegnaQuadratoProva(w, h) {
@@ -138,6 +282,12 @@ async function ricevi(s) {
   const url = s.cartella + s.def.immagine;
   scena = s;
   attesa.style.display = 'none';
+  const chiave = s.cartiglio ? JSON.stringify(s.cartiglio) : null;
+  if (chiave !== chiaveCartiglio) {
+    // Animazione solo quando il cartiglio compare (non a ogni modifica del testo).
+    if (!chiaveCartiglio && chiave) inizioCartiglio = performance.now();
+    chiaveCartiglio = chiave;
+  }
   if (url !== urlImmagine) {
     urlImmagine = url;
     immagine = null;
