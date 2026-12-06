@@ -39,14 +39,16 @@
    "rivelate": [
     "OTARI",
     "L17",
-    "L19"
+    "L19",
+    "L18"
    ],
    "tratti": [],
    "ultimoCambio": {
     "L17": 1,
-    "L19": 2
+    "L19": 2,
+    "L18": 3
    },
-   "seq": 2,
+   "seq": 3,
    "vista": {
     "cx": 5,
     "cy": 13.5,
@@ -54,7 +56,7 @@
    }
   }
  },
- "aggiornato": "2026-12-06T21:42:55.584Z",
+ "aggiornato": "2026-12-06T22:02:15.097Z",
  "diario": [
   {
    "id": "nmxcbzzwhel44",
