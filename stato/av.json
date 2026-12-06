@@ -1,7 +1,7 @@
 {
  "versione": 1,
  "avventura": "av",
- "mappaAttiva": "otari",
+ "mappaAttiva": "livello1",
  "mappe": {
   "livello1": {
    "rivelate": [
@@ -13,7 +13,8 @@
     "S1",
     "A12",
     "A11",
-    "S3"
+    "S3",
+    "A8"
    ],
    "tratti": [],
    "ultimoCambio": {
@@ -26,12 +27,13 @@
     "S1": 10,
     "A12": 11,
     "A11": 12,
-    "S3": 15
+    "S3": 15,
+    "A8": 16
    },
-   "seq": 15,
+   "seq": 16,
    "vista": {
-    "cx": 27,
-    "cy": 27.75,
+    "cx": 28.75,
+    "cy": 37.25,
     "rot": 270
    }
   },
@@ -56,7 +58,7 @@
    }
   }
  },
- "aggiornato": "2026-12-06T22:02:15.097Z",
+ "aggiornato": "2026-12-06T22:59:59.025Z",
  "diario": [
   {
    "id": "nmxcbzzwhel44",
