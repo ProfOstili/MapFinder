@@ -29,8 +29,14 @@ function dimensioni() {
   return { w, h, dpr };
 }
 
+// Risoluzione fisica dello schermo su cui si trova la finestra (la TV).
+function schermoFisico() {
+  const dpr = window.devicePixelRatio || 1;
+  return { larghezza: Math.round(screen.width * dpr), altezza: Math.round(screen.height * dpr) };
+}
+
 function inviaDimensioni() {
-  canale.postMessage({ tipo: 'dimensioni', larghezza: innerWidth, altezza: innerHeight, dpr: window.devicePixelRatio || 1 });
+  canale.postMessage({ tipo: 'dimensioni', larghezza: innerWidth, altezza: innerHeight, dpr: window.devicePixelRatio || 1, schermo: schermoFisico() });
 }
 
 // Vista "obiettivo" (centro, rotazione, scala in pixel fisici per quadretto).
@@ -38,7 +44,7 @@ function vistaObiettivo() {
   const { w, h } = dimensioni();
   const s = scena;
   const v = s.statoMappa.vista;
-  const scalaReale = pxPerQuadretto(s.calibrazione);
+  const scalaReale = pxPerQuadretto(s.calibrazione, schermoFisico());
   if (s.panoramica) {
     const { colonne, righe } = s.def.griglia;
     const r = riquadroEsplorato(s.def, s.statoMappa) ?? { x0: 0, y0: 0, x1: colonne, y1: righe };
@@ -99,7 +105,7 @@ function disegna(ora) {
 }
 
 function disegnaQuadratoProva(w, h) {
-  const lato = 5 * pxPerQuadretto(scena.calibrazione);
+  const lato = 5 * pxPerQuadretto(scena.calibrazione, schermoFisico());
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
   ctx.fillRect(w / 2 - lato / 2 - 20, h / 2 - lato / 2 - 50, lato + 40, lato + 70);
@@ -118,7 +124,9 @@ function disegnaQuadratoProva(w, h) {
   ctx.fillStyle = '#fff';
   ctx.font = `${Math.round(16 * (window.devicePixelRatio || 1))}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillText('Il quadrato deve misurare 12,7 cm per lato (5 quadretti da 2,54 cm)', w / 2, h / 2 - lato / 2 - 18);
+  ctx.fillText(scena.calibrazione.correzione === 1
+    ? 'Il quadrato deve misurare 12,7 cm per lato (5 quadretti da 2,54 cm)'
+    : `Quadrato di 5 quadretti · zoom ${Math.round(scena.calibrazione.correzione * 100)}%`, w / 2, h / 2 - lato / 2 - 18);
 }
 
 function pianifica() {

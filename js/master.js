@@ -9,7 +9,7 @@ import {
 } from './stato.js';
 import { GitHub, leggiToken, scriviToken } from './github.js';
 import { Salvataggio } from './salvataggio.js';
-import { leggiCalibrazione, scriviCalibrazione, pxPerQuadretto } from './calibrazione.js';
+import { leggiCalibrazione, scriviCalibrazione, pxPerQuadretto, limitaZoom } from './calibrazione.js';
 import { Editor } from './editor.js';
 
 const $ = (id) => document.getElementById(id);
@@ -77,8 +77,10 @@ function collegamentoSotto(p) {
 function posizioneEtichetta(a) { return a.etichetta ?? centroide(a.poligono); }
 
 // Dimensione della TV in quadretti (larghezza, altezza dello schermo, non ruotate).
+function ppqTV() { return pxPerQuadretto(app.calibrazione, app.giocatori?.schermo); }
+
 function dimensioniTV() {
-  const ppq = pxPerQuadretto(app.calibrazione);
+  const ppq = ppqTV();
   const g = app.giocatori;
   const larghezza = g ? g.larghezza * g.dpr : app.calibrazione.larghezza;
   const altezza = g ? g.altezza * g.dpr : app.calibrazione.altezza;
@@ -113,8 +115,11 @@ canale.onmessage = (e) => {
   const m = e.data;
   if (m?.tipo === 'ciao') inviaScena(true);
   if (m?.tipo === 'dimensioni') {
-    const nuovo = !app.giocatori || app.giocatori.larghezza !== m.larghezza || app.giocatori.altezza !== m.altezza || app.giocatori.dpr !== m.dpr;
-    app.giocatori = { larghezza: m.larghezza, altezza: m.altezza, dpr: m.dpr, visto: Date.now() };
+    const g = app.giocatori;
+    const nuovo = !g || g.larghezza !== m.larghezza || g.altezza !== m.altezza || g.dpr !== m.dpr
+      || g.schermo?.larghezza !== m.schermo?.larghezza || g.schermo?.altezza !== m.schermo?.altezza;
+    app.giocatori = { larghezza: m.larghezza, altezza: m.altezza, dpr: m.dpr, schermo: m.schermo, visto: Date.now() };
+    if (nuovo && $('dlgCalibrazione').open) apriCalibrazione();
     aggiornaSpiaGiocatori();
     if (nuovo) ridisegna();
   }
@@ -461,7 +466,7 @@ function aggiornaCursore(p) {
 }
 
 const AIUTI = {
-  rivela: 'Clic su un\'area: rivela/nascondi · Doppio clic: centra la TV · Trascina il riquadro TV per spostarlo · Frecce: sposta la TV · Rotella: zoom · Tasto destro: sposta la mappa',
+  rivela: 'Clic su un\'area: rivela/nascondi · Doppio clic: centra la TV · Trascina il riquadro TV per spostarlo · Frecce: sposta la TV · + / −: zoom TV (0 = scala reale) · Rotella: zoom mappa · Tasto destro: sposta la mappa',
   'pennello-r': 'Trascina per rivelare a mano · Rotella: zoom · Tasto destro: sposta la mappa',
   'pennello-c': 'Trascina per ricoprire col buio · Rotella: zoom · Tasto destro: sposta la mappa',
   modifica: 'Clic: seleziona area · Trascina i vertici · Doppio clic su un lato: nuovo vertice · Maiusc+clic su un vertice: eliminalo · Alt+trascina: sposta l\'area · Trascina il ✚: sposta l\'etichetta',
@@ -481,6 +486,9 @@ function impostaModo(m) {
 addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, select, textarea, dialog')) return;
   if (app.modo === 'modifica' && app.editor.tasto(e)) { e.preventDefault(); return; }
+  if (e.key === '+' || e.key === '=') { impostaZoom(app.calibrazione.correzione * 1.1); return; }
+  if (e.key === '-' || e.key === '_') { impostaZoom(app.calibrazione.correzione / 1.1); return; }
+  if (e.key === '0') { impostaZoom(1); return; }
   const modi = { 1: 'rivela', 2: 'pennello-r', 3: 'pennello-c', 4: 'modifica' };
   if (modi[e.key]) { impostaModo(modi[e.key]); return; }
   const frecce = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -707,8 +715,13 @@ $('mnuReset').onclick = () => {
 function apriCalibrazione() {
   const c = app.calibrazione;
   $('calPollici').value = c.pollici;
-  $('calLarghezza').value = c.larghezza;
-  $('calAltezza').value = c.altezza;
+  const sch = app.giocatori?.schermo;
+  $('calLarghezza').value = sch?.larghezza ?? c.larghezza;
+  $('calAltezza').value = sch?.altezza ?? c.altezza;
+  $('calLarghezza').disabled = $('calAltezza').disabled = !!sch;
+  $('calRilevata').textContent = sch
+    ? `Risoluzione rilevata automaticamente dalla finestra giocatori: ${sch.larghezza} × ${sch.altezza}.`
+    : 'Apri la finestra giocatori sulla TV: la risoluzione verrà rilevata da sola.';
   $('calCorrezione').value = c.correzione;
   $('calMostra').checked = app.mostraCalibrazione;
   aggiornaInfoCalibrazione();
@@ -717,23 +730,42 @@ function apriCalibrazione() {
 function aggiornaInfoCalibrazione() {
   const c = app.calibrazione;
   $('calCorrezioneVal').textContent = `${(c.correzione * 100).toFixed(1).replace('.', ',')}%`;
-  const ppq = pxPerQuadretto(c);
-  const [w, h] = [c.larghezza / ppq, c.altezza / ppq];
+  const ppq = ppqTV();
+  const [w, h] = dimensioniTV();
   $('calInfo').textContent = `${ppq.toFixed(1).replace('.', ',')} pixel per quadretto · la TV mostra circa ${w.toFixed(1).replace('.', ',')} × ${h.toFixed(1).replace('.', ',')} quadretti.`;
 }
 function calibrazioneCambiata() {
   const c = app.calibrazione;
   c.pollici = Number($('calPollici').value) || c.pollici;
-  c.larghezza = Number($('calLarghezza').value) || c.larghezza;
-  c.altezza = Number($('calAltezza').value) || c.altezza;
-  c.correzione = Number($('calCorrezione').value) || 1;
-  scriviCalibrazione(c);
+  if (!app.giocatori?.schermo) {
+    c.larghezza = Number($('calLarghezza').value) || c.larghezza;
+    c.altezza = Number($('calAltezza').value) || c.altezza;
+  }
+  c.correzione = limitaZoom(Number($('calCorrezione').value) || 1);
+  salvaCalibrazione();
+}
+function salvaCalibrazione() {
+  scriviCalibrazione(app.calibrazione);
   aggiornaInfoCalibrazione();
+  aggiornaZoom();
   ridisegna(); inviaScena(true);
 }
+// Zoom della TV: moltiplica la scala reale (100% = 1 quadretto per pollice).
+function impostaZoom(z) {
+  app.calibrazione.correzione = limitaZoom(z);
+  $('calCorrezione').value = app.calibrazione.correzione;
+  salvaCalibrazione();
+}
+function aggiornaZoom() {
+  $('zoomVal').textContent = `${Math.round(app.calibrazione.correzione * 100)}%`;
+}
+$('zoomMeno').onclick = () => impostaZoom(app.calibrazione.correzione / 1.1);
+$('zoomPiu').onclick = () => impostaZoom(app.calibrazione.correzione * 1.1);
+$('zoomVal').onclick = () => impostaZoom(1);
+aggiornaZoom();
 for (const id of ['calPollici', 'calLarghezza', 'calAltezza', 'calCorrezione']) $(id).oninput = calibrazioneCambiata;
-$('calMeno').onclick = () => { $('calCorrezione').value = Number($('calCorrezione').value) - 0.002; calibrazioneCambiata(); };
-$('calPiu').onclick = () => { $('calCorrezione').value = Number($('calCorrezione').value) + 0.002; calibrazioneCambiata(); };
+$('calMeno').onclick = () => impostaZoom(app.calibrazione.correzione - 0.005);
+$('calPiu').onclick = () => impostaZoom(app.calibrazione.correzione + 0.005);
 $('calMostra').onchange = (e) => { app.mostraCalibrazione = e.target.checked; inviaScena(true); };
 $('dlgCalibrazione').addEventListener('close', () => {
   if (app.mostraCalibrazione) { app.mostraCalibrazione = false; inviaScena(true); }

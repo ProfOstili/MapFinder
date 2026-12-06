@@ -22,6 +22,7 @@ controllato dal master: le aree inesplorate restano buie finché il master non l
 | Rivelare / nascondere un'area | clic sull'area (o sulla voce nella lista a destra) |
 | Centrare la TV su un'area | doppio clic sull'area (o il pulsante ⌖ nella lista) |
 | Spostare la vista della TV | trascina il riquadro giallo, oppure le frecce (Maiusc = 5 quadretti) |
+| Zoom della vista TV | pulsanti **− 100% +** nella barra, o tasti `+` / `-` (`0` o clic sul valore = scala reale) |
 | Ruotare la vista della TV | pulsanti ⟲ ⟳ |
 | Mostrare tutta la parte esplorata | **Panoramica** (premi di nuovo per tornare alla scala reale) |
 | Rivelare/coprire a mano | **Pennello: rivela** / **Pennello: copri** (raggio regolabile) |
@@ -33,9 +34,17 @@ Le **porte segrete** (S1, S2…) sono coperte sulla TV da una "toppa" di muro fi
 
 ### Calibrazione TV
 
-Menu **☰ → Calibrazione TV**: inserisci pollici e risoluzione della TV (preimpostati: 32", 1366×768),
-spunta *Mostra il quadrato di prova sulla TV*, appoggia un righello e usa − / + finché il quadrato
-non misura **12,7 cm** per lato. I valori restano salvati nel browser.
+Apri prima la finestra giocatori sulla TV: la risoluzione viene rilevata da sola (anche con la
+duplicazione senza fili di una Fire TV Stick, dove Windows manda di solito 1920×1080).
+Poi menu **☰ → Calibrazione TV**: controlla i pollici (preimpostati: 32"), spunta *Mostra il quadrato
+di prova sulla TV*, appoggia un righello e usa − / + finché il quadrato non misura **12,7 cm** per lato.
+Lo stesso valore è lo **zoom TV** della barra in alto: 100% = scala reale. I valori restano salvati nel browser.
+
+### TV senza cavo (Fire TV Stick)
+
+1. Fire TV: *Impostazioni → Schermo e audio → Attiva duplicazione schermo*.
+2. PC: `Win + K` → scegli la Fire Stick, poi `Win + P` → **Estendi**.
+3. Trascina la finestra giocatori sulla TV e premi F11. C'è circa mezzo secondo di ritardo.
 
 ### Salvataggio della partita
 

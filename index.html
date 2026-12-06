@@ -20,6 +20,7 @@
     <button data-modo="modifica" title="Modifica i poligoni delle aree (tasto 4)">Modifica aree</button>
   </div>
   <div class="gruppo">
+    <span class="zoomtv" title="Zoom della vista giocatori (tasti + e −). Clic sul valore: torna alla scala reale"><button id="zoomMeno">−</button><button id="zoomVal" class="valore">100%</button><button id="zoomPiu">+</button></span>
     <button id="ruotaSx" title="Ruota la vista TV di 90° in senso antiorario">⟲</button>
     <button id="ruotaDx" title="Ruota la vista TV di 90° in senso orario">⟳</button>
     <button id="panoramica" class="interruttore" title="Mostra sulla TV tutta la parte esplorata (temporaneo)">Panoramica</button>
@@ -60,12 +61,14 @@
     <label>Diagonale (pollici)</label><input id="calPollici" type="number" min="10" max="120" step="0.1">
     <label>Risoluzione orizzontale</label><input id="calLarghezza" type="number" min="320" step="1">
     <label>Risoluzione verticale</label><input id="calAltezza" type="number" min="240" step="1">
-    <label>Regolazione fine</label>
-    <div class="riga"><button id="calMeno">−</button><input id="calCorrezione" type="range" min="0.8" max="1.2" step="0.002"><button id="calPiu">+</button><span id="calCorrezioneVal"></span></div>
+    <label>Zoom / regolazione fine</label>
+    <div class="riga"><button id="calMeno">−</button><input id="calCorrezione" type="range" min="0.5" max="2" step="0.005"><button id="calPiu">+</button><span id="calCorrezioneVal"></span></div>
   </div>
+  <p class="nota" id="calRilevata"></p>
   <label class="spunta"><input id="calMostra" type="checkbox"> Mostra il quadrato di prova sulla TV</label>
-  <p class="nota">Appoggia un righello sulla TV: il quadrato di prova deve misurare 12,7 cm per lato.
-    Usa − e + finché non coincide. I valori restano salvati in questo browser.</p>
+  <p class="nota">Inserisci i pollici della TV, poi appoggia un righello: il quadrato di prova deve misurare
+    12,7 cm per lato. Usa − e + finché non coincide. I valori restano salvati in questo browser.
+    Lo zoom si cambia anche dalla barra in alto (− 100% +) o con i tasti + e −.</p>
   <p class="nota" id="calInfo"></p>
   <form method="dialog"><button>Fatto</button></form>
 </dialog>
