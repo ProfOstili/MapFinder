@@ -48,6 +48,19 @@ export async function usaCartella(handle) {
   await idb('readwrite', (s) => s.put(handle, 'radice'));
 }
 
+// Cartella di backup scelta dal master (facoltativa; altrimenti la sottocartella "backup").
+export async function cartellaBackupRicordata() {
+  try { return (await idb('readonly', (s) => s.get('backup'))) ?? null; } catch { return null; }
+}
+export async function ricordaCartellaBackup(handle) {
+  await idb('readwrite', (s) => (handle ? s.put(handle, 'backup') : s.delete('backup')));
+}
+export async function scegliCartellaBackup() {
+  const h = await window.showDirectoryPicker({ id: 'mapfinder-backup', mode: 'readwrite', startIn: 'documents' });
+  await ricordaCartellaBackup(h);
+  return h;
+}
+
 export async function scegliCartella() {
   const h = await window.showDirectoryPicker({ id: 'mapfinder', mode: 'readwrite', startIn: 'documents' });
   await usaCartella(h);
@@ -90,10 +103,28 @@ export async function esiste(percorso) {
 export async function leggiTesto(percorso) { return (await leggiFile(percorso)).text(); }
 export async function leggiJSON(percorso) { return JSON.parse(await leggiTesto(percorso)); }
 
+// Ogni scrittura nella cartella segna che c'è qualcosa di nuovo da copiare nel backup.
+export const modifiche = { dalBackup: false };
+
 export async function scriviFile(percorso, contenuto) {
   const w = await (await fileHandle(percorso, true)).createWritable();
   await w.write(contenuto);
   await w.close();
+  modifiche.dalBackup = true;
+}
+
+// Copia ricorsiva di una cartella (salta i nomi per cui escludi() è vero).
+export async function copiaCartella(da, a, escludi = () => false) {
+  for await (const [nome, h] of da.entries()) {
+    if (escludi(nome)) continue;
+    if (h.kind === 'directory') {
+      await copiaCartella(h, await a.getDirectoryHandle(nome, { create: true }));
+    } else {
+      const w = await (await a.getFileHandle(nome, { create: true })).createWritable();
+      await w.write(await h.getFile());
+      await w.close();
+    }
+  }
 }
 
 export const scriviJSON = (percorso, dati) => scriviFile(percorso, JSON.stringify(dati, null, 1) + '\n');

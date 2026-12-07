@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { caricaIndice, caricaDefinizione, trovaMappa, caricaImmagineMappa } from './dati.js';
 import {
   supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
+  cartellaBackupRicordata, scegliCartellaBackup, ricordaCartellaBackup,
 } from './cartella.js';
 import { puntoInPoligono, centroide, riquadro, ruota, tracciaPoligono } from './geometria.js';
 import { creaTelaNebbia, calcolaNebbia } from './nebbia.js';
@@ -11,6 +12,7 @@ import {
   statoVuoto, assicuraMappa, alternaArea, nuovoTratto, statoInizialeMappa, leggiLocale, scriviLocale, valida,
 } from './stato.js';
 import { Salvataggio } from './salvataggio.js';
+import { Backup, leggiImpostazioni, scriviImpostazioni } from './backup.js';
 import { leggiCalibrazione, scriviCalibrazione, pxPerQuadretto, limitaZoom } from './calibrazione.js';
 import { Editor } from './editor.js';
 import { creaImmagineGiocatori } from './immagine.js';
@@ -901,7 +903,10 @@ function aggiornaSalvataggio() {
 }
 
 $('salvaOra').onclick = async () => {
-  if (await app.salvataggio.salvaOra()) avviso('Partita salvata nella cartella');
+  if (await app.salvataggio.salvaOra()) {
+    avviso('Partita salvata nella cartella');
+    app.backup?.controlla();
+  }
   else if (app.salvataggio.errore) avviso(app.salvataggio.errore, true);
 };
 
@@ -1111,6 +1116,64 @@ $('dlgCalibrazione').addEventListener('close', () => {
   if (app.mostraCalibrazione) { app.mostraCalibrazione = false; inviaScena(true); }
 });
 
+// ---------------------------------------------------------------- backup
+
+let erroreBackupMostrato = null;
+function aggiornaBackup() {
+  const b = app.backup;
+  if (!b) return;
+  const quando = b.ultimo ? new Date(b.ultimo).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'mai';
+  $('testoSalvataggio').title = `Ultimo backup: ${quando} · ${b.nomeDestinazione}`;
+  if (b.errore && b.errore !== erroreBackupMostrato) { avviso(b.errore, true, 9000); }
+  erroreBackupMostrato = b.errore;
+  if ($('dlgBackup').open) {
+    $('bkDove').textContent = b.nomeDestinazione;
+    $('bkStato').textContent = b.inCorso ? '⏳ Backup in corso…' : b.errore ? `⚠ ${b.errore}` : `Ultimo backup: ${quando}`;
+    $('bkOra').disabled = b.inCorso;
+    $('bkInterna').hidden = !b.destinazioneEsterna;
+  }
+}
+
+async function apriBackup() {
+  const i = leggiImpostazioni();
+  $('bkIntervallo').value = String(i.intervalloMin);
+  $('bkTieni').value = String(i.tieni);
+  $('dlgBackup').showModal();
+  aggiornaBackup();
+  const lista = await app.backup.elenco();
+  $('bkElenco').replaceChildren(...(lista.length ? lista : ['(nessuno)']).map((n) => {
+    const li = document.createElement('li'); li.textContent = n; return li;
+  }));
+}
+
+$('mnuBackup').onclick = () => { $('dlgMenu').close(); apriBackup(); };
+$('bkIntervallo').onchange = (e) => scriviImpostazioni({ ...leggiImpostazioni(), intervalloMin: Number(e.target.value) });
+$('bkTieni').onchange = (e) => scriviImpostazioni({ ...leggiImpostazioni(), tieni: Number(e.target.value) });
+$('bkScegli').onclick = async () => {
+  try {
+    const h = await scegliCartellaBackup();
+    if (await h.isSameEntry(cartellaAperta())) {
+      await ricordaCartellaBackup(null);
+      avviso('Scegli una cartella diversa dalla cartella MapFinder', true);
+      return;
+    }
+    app.backup.destinazioneEsterna = h;
+    app.backup.errore = null;
+    apriBackup();
+  } catch (e) { if (e.name !== 'AbortError') avviso(e.message, true); }
+};
+$('bkInterna').onclick = async () => {
+  await ricordaCartellaBackup(null);
+  app.backup.destinazioneEsterna = null;
+  app.backup.errore = null;
+  apriBackup();
+};
+$('bkOra').onclick = async () => {
+  if (app.salvataggio?.sporco) await app.salvataggio.salvaOra();
+  if (app.backup.destinazioneEsterna) await permesso(app.backup.destinazioneEsterna, true).catch(() => {});
+  if (await app.backup.esegui()) { avviso('Backup fatto'); apriBackup(); }
+};
+
 // ---------------------------------------------------------------- nuova mappa
 
 const slug = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -1279,6 +1342,9 @@ async function chiediCartella() {
       bottone(`Riapri "${ricordata.name}"`, true, async () => {
         if (!(await permesso(ricordata, true))) throw new Error('Permesso negato');
         await usaCartella(ricordata);
+        // Nello stesso clic, riattiva anche la cartella di backup esterna (se c'è).
+        const bk = await cartellaBackupRicordata();
+        if (bk) await permesso(bk, true).catch(() => {});
       });
     }
     bottone(ricordata ? 'Scegli un\'altra cartella…' : 'Apri cartella MapFinder…', !ricordata, () => scegliCartella());
@@ -1292,6 +1358,8 @@ async function avvia() {
       // Cartella nuova: crea un indice vuoto.
       await scriviJSON('indice.json', { avventure: [] });
     }
+    app.backup = new Backup({ aggiorna: aggiornaBackup });
+    app.backup.avvia().catch((e) => console.error(e));
     app.indice = await caricaIndice();
     app.indice.avventure ??= [];
     popolaSelettore();

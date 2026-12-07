@@ -61,6 +61,35 @@
   </div>
 </div>
 
+<dialog id="dlgBackup">
+  <h2>Backup automatico</h2>
+  <p class="nota">Copia mappe, aree e salvataggi in una cartella datata. Viene fatto all'apertura (se l'ultimo è vecchio)
+    e poi ogni tanto, solo se ci sono state modifiche. Per ripristinare: copia il contenuto di un backup al posto
+    di quello della cartella MapFinder.</p>
+  <div class="griglia2">
+    <label for="bkIntervallo">Ogni</label>
+    <select id="bkIntervallo">
+      <option value="15">15 minuti</option><option value="30">30 minuti</option><option value="60">1 ora</option>
+      <option value="120">2 ore</option><option value="0">mai (disattivato)</option>
+    </select>
+    <label for="bkTieni">Tieni gli ultimi</label>
+    <select id="bkTieni">
+      <option value="5">5 backup</option><option value="10">10 backup</option><option value="20">20 backup</option><option value="50">50 backup</option>
+    </select>
+    <span>Dove</span><b id="bkDove"></b>
+  </div>
+  <div class="riga" style="margin-top:8px">
+    <button id="bkScegli">Scegli un'altra cartella (es. OneDrive)…</button>
+    <button id="bkInterna">Usa la sottocartella "backup"</button>
+  </div>
+  <p id="bkStato" class="nota"></p>
+  <details><summary class="nota">Backup presenti</summary><ul id="bkElenco" class="nota"></ul></details>
+  <div class="riga" style="margin-top:10px">
+    <button id="bkOra" class="primario">Fai un backup ora</button>
+    <form method="dialog"><button>Chiudi</button></form>
+  </div>
+</dialog>
+
 <dialog id="dlgNuovaMappa">
   <h2>Nuova mappa</h2>
   <div class="campo"><label for="nmAvventura">Avventura</label><select id="nmAvventura"></select></div>
@@ -82,6 +111,7 @@
   <div class="colonna">
     <button id="mnuCalibrazione">Calibrazione TV…</button>
     <button id="mnuNuovaMappa">Nuova mappa…</button>
+    <button id="mnuBackup">Backup automatico…</button>
     <button id="mnuCartella">Cambia cartella MapFinder…</button>
     <button id="mnuEsporta">Esporta stato (file)</button>
     <button id="mnuImporta">Importa stato (file)…</button>

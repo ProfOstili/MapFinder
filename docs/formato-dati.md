@@ -7,6 +7,7 @@ ricordata nel browser. Niente mappe o salvataggi nel repo.
 indice.json                          avventure e mappe
 avventure/<avventura>/<mappa>/       immagine della mappa + aree.json
 salvataggi/<avventura>.json          stato della partita
+backup/MapFinder-<data_ora>/         backup automatici (o in una cartella scelta dal master)
 ```
 
 ## Formato `indice.json`
