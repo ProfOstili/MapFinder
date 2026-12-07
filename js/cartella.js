@@ -127,4 +127,21 @@ export async function copiaCartella(da, a, escludi = () => false) {
   }
 }
 
+// Cerca la vera cartella dati dentro quella scelta (es. lo zip estratto crea
+// "MapFinder-dati\MapFinder"): la prima con un indice.json che contiene mappe.
+export async function cercaCartellaDati(cartella, profondita = 2) {
+  try {
+    const f = await (await cartella.getFileHandle('indice.json')).getFile();
+    const indice = JSON.parse(await f.text());
+    if (indice.avventure?.some((a) => a.mappe?.length)) return cartella;
+  } catch { /* nessun indice valido qui */ }
+  if (profondita <= 0) return null;
+  for await (const [nome, h] of cartella.entries()) {
+    if (h.kind !== 'directory' || nome === 'backup' || nome.startsWith('MapFinder-2')) continue;
+    const trovata = await cercaCartellaDati(h, profondita - 1);
+    if (trovata) return trovata;
+  }
+  return null;
+}
+
 export const scriviJSON = (percorso, dati) => scriviFile(percorso, JSON.stringify(dati, null, 1) + '\n');

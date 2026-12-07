@@ -4,7 +4,7 @@ import { CONFIG } from './config.js';
 import { caricaIndice, caricaDefinizione, trovaMappa, caricaImmagineMappa } from './dati.js';
 import {
   supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
-  cartellaBackupRicordata, scegliCartellaBackup, ricordaCartellaBackup,
+  cartellaBackupRicordata, scegliCartellaBackup, ricordaCartellaBackup, cercaCartellaDati,
 } from './cartella.js';
 import { puntoInPoligono, centroide, riquadro, ruota, tracciaPoligono } from './geometria.js';
 import { creaTelaNebbia, calcolaNebbia } from './nebbia.js';
@@ -1354,13 +1354,17 @@ async function chiediCartella() {
 async function avvia() {
   try {
     await chiediCartella();
-    if (!(await esiste('indice.json'))) {
-      // Cartella nuova: crea un indice vuoto.
-      await scriviJSON('indice.json', { avventure: [] });
+    // Se le mappe sono in una sottocartella (es. zip estratto in "MapFinder-dati\MapFinder"), usa quella.
+    const scelta = cartellaAperta();
+    const dati = await cercaCartellaDati(scelta);
+    if (dati && !(await dati.isSameEntry(scelta))) {
+      await usaCartella(dati);
+      avviso(`Le mappe erano nella sottocartella "${dati.name}": uso quella`, false, 7000);
     }
     app.backup = new Backup({ aggiorna: aggiornaBackup });
     app.backup.avvia().catch((e) => console.error(e));
-    app.indice = await caricaIndice();
+    // Cartella nuova: l'indice si crea con la prima mappa.
+    app.indice = (await esiste('indice.json')) ? await caricaIndice() : { avventure: [] };
     app.indice.avventure ??= [];
     popolaSelettore();
     impostaModo('rivela');
