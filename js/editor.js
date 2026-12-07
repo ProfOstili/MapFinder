@@ -1,9 +1,9 @@
 // Editor delle aree: permette al master di correggere i poligoni preparati per ogni mappa.
-// Le modifiche restano come "bozza" nel browser finché non si preme "Salva aree su GitHub",
+// Le modifiche restano come "bozza" nel browser finché non si preme "Salva aree",
 // che scrive il file aree.json sul branch principale del repo.
 
 import { puntoInPoligono, distanzaDaSegmento, riquadro, centroide, tracciaPoligono } from './geometria.js';
-import { leggiToken } from './github.js';
+import { scriviJSON } from './cartella.js';
 
 const naturale = (a, b) => a.localeCompare(b, 'it', { numeric: true });
 const tondo = (v, passo) => Math.round(v / passo) * passo;
@@ -228,18 +228,14 @@ export class Editor {
 
   testo() { return JSON.stringify(this.def, null, 1) + '\n'; }
 
-  async salvaSuGitHub() {
-    if (!leggiToken()) { this.api.avviso('Imposta prima il token GitHub (menu ☰)', true); return; }
+  async salvaAree() {
     const percorso = `${this.api.cartella()}aree.json`;
     try {
-      const gh = this.api.github;
-      const ramo = await gh.ramoPredefinito();
-      const attuale = await gh.leggiFile(percorso, ramo);
-      await gh.scriviFile(percorso, ramo, this.testo(), `Aggiorna le aree di ${this.def.nome}`, attuale?.sha);
+      await scriviJSON(percorso, this.def);
       this.modificato = false;
       this.api.eliminaBozza(this.def);
       this.api.aggiornaPannello();
-      this.api.avviso('Aree salvate su GitHub. Il sito si aggiorna entro un paio di minuti.', false, 8000);
+      this.api.avviso('Aree salvate nella cartella MapFinder');
     } catch (e) {
       this.api.avviso(`Salvataggio aree non riuscito: ${e.message}`, true, 8000);
     }
@@ -255,7 +251,7 @@ export class Editor {
   }
 
   scarta() {
-    if (!confirm('Scartare tutte le modifiche alle aree non salvate su GitHub?')) return;
+    if (!confirm('Scartare tutte le modifiche alle aree non salvate?')) return;
     this.api.eliminaBozza(this.def);
     this.modificato = false;
     this.api.ricarica();
@@ -311,14 +307,14 @@ export class Editor {
     };
 
     if (this.modificato) {
-      el.append(h('div', { className: 'avviso-modifiche', textContent: 'Aree modificate: non ancora salvate su GitHub (la bozza resta nel browser).' }));
+      el.append(h('div', { className: 'avviso-modifiche', textContent: 'Aree modificate: non ancora salvate nella cartella (la bozza resta nel browser).' }));
     }
     const azioni = h('div', { className: 'sezione colonna' },
       h('button', { textContent: '＋ Nuova area', onclick: () => this.iniziaNuova() }),
       h('label', { className: 'spunta' },
         h('input', { type: 'checkbox', checked: this.aggancio, onchange: (e) => { this.aggancio = e.target.checked; } }),
         'Aggancia a ½ quadretto'),
-      h('button', { textContent: 'Salva aree su GitHub', disabled: !this.modificato, onclick: () => this.salvaSuGitHub() }),
+      h('button', { textContent: 'Salva aree', disabled: !this.modificato, onclick: () => this.salvaAree() }),
       h('button', { textContent: 'Scarica aree.json', onclick: () => this.scarica() }),
       h('button', { className: 'pericolo', textContent: 'Scarta modifiche', disabled: !this.modificato, onclick: () => this.scarta() }),
     );

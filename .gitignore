@@ -5,6 +5,7 @@
 .DS_Store
 Thumbs.db
 
-# Mappe ufficiali a pagamento: restano solo nel browser del master (immagineLocale)
-avventure/av/otari/*.webp
-avventure/av/otari/*.png
+# Dati del master (mappe, aree, salvataggi): stanno solo nella cartella sul PC
+avventure/
+salvataggi/
+indice.json

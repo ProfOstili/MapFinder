@@ -43,28 +43,52 @@
 
 <div id="avvisi"></div>
 
+<div id="benvenuto" hidden>
+  <div class="scheda-benvenuto">
+    <h1>MapFinder</h1>
+    <p id="benvenutoMsg"></p>
+    <div id="benvenutoBottoni" class="riga"></div>
+    <p class="nota">Mappe, aree e salvataggi restano solo in questa cartella del tuo PC: niente viene caricato su internet.
+      Fai ogni tanto una copia della cartella (chiavetta, OneDrive…).</p>
+  </div>
+</div>
+
+<div id="benvenutoVuoto" hidden>
+  <div class="scheda-benvenuto">
+    <h1>Cartella vuota</h1>
+    <p>In questa cartella non ci sono ancora mappe. Aggiungi la prima: un'immagine (WEBP, PNG o JPG) della mappa per i giocatori.</p>
+    <div class="riga"><button id="primaMappa" class="primario">Nuova mappa…</button></div>
+  </div>
+</div>
+
+<dialog id="dlgNuovaMappa">
+  <h2>Nuova mappa</h2>
+  <div class="campo"><label for="nmAvventura">Avventura</label><select id="nmAvventura"></select></div>
+  <div class="campo" id="nmCampoNuovaAvv" hidden><label for="nmNomeAvv">Nome della nuova avventura</label><input id="nmNomeAvv" type="text" placeholder="es. AV – Forte Pallidaluce"></div>
+  <div class="campo"><label for="nmNome">Nome della mappa</label><input id="nmNome" type="text" placeholder="es. Livello 3 – …"></div>
+  <div class="campo"><label for="nmFile">Immagine della mappa (senza le etichette del master)</label><input id="nmFile" type="file" accept="image/*"></div>
+  <div class="campo"><label for="nmColonne">Larghezza in quadretti (conta i quadretti da 1,5 m lungo il lato orizzontale)</label><input id="nmColonne" type="number" min="1" max="500" step="0.5"></div>
+  <p id="nmInfo" class="nota"></p>
+  <label class="spunta"><input id="nmVisibile" type="checkbox"> Tutta visibile all'inizio (città, mappe all'aperto)</label>
+  <label class="spunta"><input id="nmPulsante" type="checkbox"> Pulsante rapido in alto a destra</label>
+  <div class="riga">
+    <button id="nmCrea" class="primario">Crea mappa</button>
+    <form method="dialog"><button>Annulla</button></form>
+  </div>
+</dialog>
+
 <dialog id="dlgMenu">
   <h2>Opzioni</h2>
   <div class="colonna">
     <button id="mnuCalibrazione">Calibrazione TV…</button>
-    <button id="mnuToken">Token GitHub…</button>
+    <button id="mnuNuovaMappa">Nuova mappa…</button>
+    <button id="mnuCartella">Cambia cartella MapFinder…</button>
     <button id="mnuEsporta">Esporta stato (file)</button>
     <button id="mnuImporta">Importa stato (file)…</button>
     <button id="mnuReset" class="pericolo">Reset di questa mappa…</button>
   </div>
   <input id="fileImporta" type="file" accept="application/json,.json" hidden>
   <form method="dialog"><button>Chiudi</button></form>
-</dialog>
-
-<dialog id="dlgMappaLocale">
-  <h2 id="mappaLocaleTitolo">Carica la mappa</h2>
-  <p>Questa mappa viene da un manuale a pagamento: non è nel sito pubblico, la tieni solo nel browser di questo PC.</p>
-  <p>Scegli il file dell'immagine (quello che ti ha preparato Claude, es. <code>otari.webp</code>). Va fatto una volta sola per ogni PC/browser.</p>
-  <div class="riga">
-    <button id="sceltaMappaLocale" class="primario">Scegli il file…</button>
-    <button id="annullaMappaLocale">Annulla</button>
-  </div>
-  <input id="fileMappaLocale" type="file" accept="image/*" hidden>
 </dialog>
 
 <dialog id="dlgImmagine">
@@ -95,25 +119,6 @@
     Lo zoom si cambia anche dalla barra in alto (− 100% +) o con i tasti + e −.</p>
   <p class="nota" id="calInfo"></p>
   <form method="dialog"><button>Fatto</button></form>
-</dialog>
-
-<dialog id="dlgToken">
-  <h2>Token GitHub</h2>
-  <p>Serve per salvare lo stato della partita e le aree nel repo. Resta <b>solo in questo browser</b>.</p>
-  <ol class="nota">
-    <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Developer settings → Fine-grained tokens → Generate new token</a>.</li>
-    <li>Nome: <i>MapFinder</i>. Scadenza: quella che preferisci (es. 1 anno).</li>
-    <li><b>Repository access</b>: <i>Only select repositories</i> → scegli <span id="nomeRepo"></span>.</li>
-    <li><b>Permissions → Repository permissions → Contents</b>: <i>Read and write</i>. Nient'altro.</li>
-    <li>Genera, copia il token (inizia con <code>github_pat_</code>) e incollalo qui sotto.</li>
-  </ol>
-  <input id="token" type="password" placeholder="github_pat_…" autocomplete="off" spellcheck="false">
-  <p id="esitoToken" class="nota"></p>
-  <div class="riga">
-    <button id="verificaToken">Salva e verifica</button>
-    <button id="rimuoviToken" class="pericolo">Rimuovi token</button>
-    <form method="dialog"><button>Chiudi</button></form>
-  </div>
 </dialog>
 
 <script type="module" src="js/master.js"></script>

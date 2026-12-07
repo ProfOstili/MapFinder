@@ -1,16 +1,15 @@
 // Vista del master: controlla cosa vedono i giocatori sulla TV.
 
 import { CONFIG } from './config.js';
+import { caricaIndice, caricaDefinizione, trovaMappa, caricaImmagineMappa } from './dati.js';
 import {
-  caricaIndice, caricaDefinizione, trovaMappa, caricaImmagineMappa, ImmagineMancante, salvaImmagineLocale,
-  chiaveImmagineLocale, dimenticaImmagineLocale,
-} from './dati.js';
+  supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
+} from './cartella.js';
 import { puntoInPoligono, centroide, riquadro, ruota, tracciaPoligono } from './geometria.js';
 import { creaTelaNebbia, calcolaNebbia } from './nebbia.js';
 import {
   statoVuoto, assicuraMappa, alternaArea, nuovoTratto, statoInizialeMappa, leggiLocale, scriviLocale, valida,
 } from './stato.js';
-import { GitHub, leggiToken, scriviToken } from './github.js';
 import { Salvataggio } from './salvataggio.js';
 import { leggiCalibrazione, scriviCalibrazione, pxPerQuadretto, limitaZoom } from './calibrazione.js';
 import { Editor } from './editor.js';
@@ -24,12 +23,11 @@ const $ = (id) => document.getElementById(id);
 const tela = $('tela');
 const ctx = tela.getContext('2d');
 const canale = new BroadcastChannel(CONFIG.canale);
-const github = new GitHub(CONFIG.proprietario, CONFIG.repo);
 
 const app = {
   indice: null,
   avventura: null,          // voce dell'indice
-  stato: null,              // dati della partita (salvati su GitHub)
+  stato: null,              // dati della partita (salvati nella cartella)
   mappa: null,              // voce dell'indice della mappa attiva
   def: null,                // definizione aree della mappa attiva
   immagine: null,
@@ -119,7 +117,7 @@ function inviaScena(istantaneo = false) {
   const messaggio = () => ({
     tipo: 'scena', def: app.def, cartella: app.mappa.cartella, statoMappa: statoMappa(),
     calibrazione: app.calibrazione, panoramica: app.panoramica, mostraCalibrazione: app.mostraCalibrazione, istantaneo,
-    note: conteggiMappa(app.stato, app.def.id), cartiglio: datiCartiglio(),
+    note: conteggiMappa(app.stato, app.def.id), cartiglio: datiCartiglio(), immagine: app.immagine?.blob ?? null,
   });
   if (istantaneo) { canale.postMessage(messaggio()); return; }
   if (invioPianificato) return;
@@ -794,7 +792,7 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   const bozza = localStorage.getItem(chiaveBozza(app.avventura.id, mappaId));
   if (bozza) {
     def = JSON.parse(bozza);
-    avviso('Uso le modifiche alle aree non ancora salvate su GitHub', false, 6000);
+    avviso('Uso le modifiche alle aree non ancora salvate', false, 6000);
   } else {
     def = await caricaDefinizione(voce.cartella);
   }
@@ -802,9 +800,8 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   try {
     immagine = await caricaImmagineMappa(voce.cartella, def);
   } catch (e) {
-    if (!(e instanceof ImmagineMancante)) throw e;
-    if (!(await chiediImmagineLocale(voce, def))) return;
-    return apriMappa(mappaId, { segna });
+    avviso(`${voce.nome}: ${e.message}`, true, 10000);
+    return;
   }
   if (app.def && app.def.id !== def.id) app.mappaPrecedente = app.def.id;
   if (app.def?.id !== def.id) { app.cartiglio = null; app.areaNote = null; app.notaInModifica = null; }
@@ -825,33 +822,6 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   aggiornaPannello();
   aggiornaPulsantiMappe();
   if (cambiata && segna) app.salvataggio.segnaModifica();
-}
-
-// Chiede al master il file di una mappa che resta solo nel browser. true se caricato.
-function chiediImmagineLocale(voce, def) {
-  const dlg = $('dlgMappaLocale');
-  $('mappaLocaleTitolo').textContent = `Carica la mappa: ${voce.nome}`;
-  return new Promise((fine) => {
-    let esito = false;
-    $('sceltaMappaLocale').onclick = () => $('fileMappaLocale').click();
-    $('annullaMappaLocale').onclick = () => dlg.close();
-    $('fileMappaLocale').onchange = async (e) => {
-      const f = e.target.files[0];
-      e.target.value = '';
-      if (!f) return;
-      try {
-        await salvaImmagineLocale(chiaveImmagineLocale(voce.cartella, def), f);
-        dimenticaImmagineLocale(voce.cartella, def);
-        esito = true;
-        avviso('Mappa salvata in questo browser');
-        dlg.close();
-      } catch (err) {
-        avviso(`Non riesco a salvare l'immagine: ${err.message}`, true);
-      }
-    };
-    dlg.onclose = () => fine(esito);
-    dlg.showModal();
-  });
 }
 
 // Pulsanti in alto a destra per le mappe "rapide" (es. la città): il secondo clic torna indietro.
@@ -909,11 +879,8 @@ function aggiornaSalvataggio() {
   const barra = $('barraTimer').firstElementChild;
   const mancano = sv.secondiMancanti();
   let t, classe = '', frazione = 0;
-  if (!leggiToken()) {
-    t = sv.sporco ? '● Salvato solo nel browser (manca il token)' : 'Manca il token GitHub';
-    classe = 'errore';
-  } else if (sv.inCorso) {
-    t = '⏳ Salvataggio su GitHub…';
+  if (sv.inCorso) {
+    t = '⏳ Salvataggio…';
   } else if (sv.errore) {
     t = `⚠ ${sv.errore}${mancano != null ? ` · riprovo tra ${formattaTempo(mancano)}` : ''}`;
     classe = 'errore';
@@ -921,7 +888,7 @@ function aggiornaSalvataggio() {
     t = `Salvataggio automatico tra ${formattaTempo(mancano)}`;
     frazione = mancano / CONFIG.intervalloSalvataggioSec;
   } else if (sv.ultimoSalvataggio) {
-    t = `✓ Salvato su GitHub alle ${sv.ultimoSalvataggio.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
+    t = `✓ Salvato alle ${sv.ultimoSalvataggio.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
     classe = 'ok';
   } else {
     t = '✓ Nessuna modifica da salvare';
@@ -934,8 +901,7 @@ function aggiornaSalvataggio() {
 }
 
 $('salvaOra').onclick = async () => {
-  if (!leggiToken()) { apriToken(); return; }
-  if (await app.salvataggio.salvaOra()) avviso('Stato salvato su GitHub');
+  if (await app.salvataggio.salvaOra()) avviso('Partita salvata nella cartella');
   else if (app.salvataggio.errore) avviso(app.salvataggio.errore, true);
 };
 
@@ -950,26 +916,26 @@ async function caricaAvventura(avvId, mappaId) {
   localStorage.setItem('mapfinder:avventura', app.avventura.id);
   app.salvataggio && clearInterval(app.salvataggio.timer);
   app.salvataggio = new Salvataggio({
-    github, avventura: app.avventura.id, leggiDati: () => app.stato, aggiornaInterfaccia: aggiornaSalvataggio,
+    avventura: app.avventura.id, leggiDati: () => app.stato, aggiornaInterfaccia: aggiornaSalvataggio,
   });
 
   const locale = leggiLocale(app.avventura.id);
   let remoto = null;
   try {
-    remoto = await app.salvataggio.leggiRemoto();
+    remoto = await app.salvataggio.leggiFile();
     if (remoto && !valida(remoto)) remoto = null;
   } catch (e) {
-    avviso(`Non riesco a leggere il salvataggio da GitHub (${e.message}): uso la copia nel browser`, true, 8000);
+    avviso(`Non riesco a leggere il salvataggio (${e.message}): uso la copia nel browser`, true, 8000);
   }
-  if (locale?.sporco && (!remoto || (locale.dati.aggiornato ?? '') >= (remoto.aggiornato ?? ''))) {
-    app.stato = locale.dati;
+  // Vince la copia più recente: il file nella cartella o la riserva nel browser.
+  const dalBrowser = locale && valida(locale.dati) && locale.dati.avventura === app.avventura.id ? locale.dati : null;
+  if (dalBrowser && (!remoto || (dalBrowser.aggiornato ?? '') > (remoto.aggiornato ?? ''))) {
+    app.stato = dalBrowser;
     app.salvataggio.sporco = true;
-    avviso('Ripristinate modifiche non ancora salvate su GitHub', false, 6000);
+    avviso('Ripreso lo stato più recente salvato nel browser: verrà scritto nella cartella', false, 7000);
   } else if (remoto) {
     app.stato = remoto;
     scriviLocale(app.avventura.id, remoto, false);
-  } else if (locale) {
-    app.stato = locale.dati;
   } else {
     app.stato = statoVuoto(app.avventura.id);
   }
@@ -977,7 +943,7 @@ async function caricaAvventura(avvId, mappaId) {
   const primo = app.avventura.mappe[0].id;
   const scelta = mappaId ?? (trovaMappa(app.indice, app.avventura.id, app.stato.mappaAttiva) ? app.stato.mappaAttiva : primo);
   await apriMappa(scelta, { segna: !!mappaId });
-  // Se la mappa salvata non si è aperta (es. immagine locale non caricata), apri la prima.
+  // Se la mappa salvata non si è aperta (es. immagine mancante), apri la prima.
   if (!app.def) await apriMappa(app.avventura.mappe.find((m) => !m.pulsante)?.id ?? primo, { segna: false });
   aggiornaSalvataggio();
 }
@@ -1041,7 +1007,14 @@ $('copiaImmagine').onclick = async () => {
 
 $('apriMenu').onclick = () => $('dlgMenu').showModal();
 $('mnuCalibrazione').onclick = () => { $('dlgMenu').close(); apriCalibrazione(); };
-$('mnuToken').onclick = () => { $('dlgMenu').close(); apriToken(); };
+$('mnuCartella').onclick = async () => {
+  $('dlgMenu').close();
+  if (app.salvataggio?.sporco && !(await app.salvataggio.salvaOra())) {
+    if (!confirm('La partita non è stata salvata. Cambiare cartella lo stesso?')) return;
+  }
+  try { await scegliCartella(); } catch { return; }
+  location.reload();
+};
 $('mnuEsporta').onclick = () => {
   const blob = new Blob([JSON.stringify(app.stato, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1138,39 +1111,122 @@ $('dlgCalibrazione').addEventListener('close', () => {
   if (app.mostraCalibrazione) { app.mostraCalibrazione = false; inviaScena(true); }
 });
 
-// Token
-function apriToken() {
-  $('nomeRepo').textContent = `${CONFIG.proprietario}/${CONFIG.repo}`;
-  $('token').value = leggiToken();
-  $('esitoToken').textContent = '';
-  $('dlgToken').showModal();
+// ---------------------------------------------------------------- nuova mappa
+
+const slug = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'mappa';
+
+let nuovaImmagine = null; // { file, larghezza, altezza }
+
+function apriNuovaMappa() {
+  const sel = $('nmAvventura');
+  sel.replaceChildren();
+  for (const a of app.indice.avventure) sel.append(new Option(a.nome, a.id, false, a.id === app.avventura?.id));
+  sel.append(new Option('➕ Nuova avventura…', '__nuova'));
+  if (!app.indice.avventure.length) sel.value = '__nuova';
+  $('nmCampoNuovaAvv').hidden = sel.value !== '__nuova';
+  for (const id of ['nmNome', 'nmNomeAvv', 'nmColonne', 'nmFile']) $(id).value = '';
+  $('nmVisibile').checked = false; $('nmPulsante').checked = false;
+  $('nmInfo').textContent = '';
+  nuovaImmagine = null;
+  $('dlgNuovaMappa').showModal();
 }
-$('verificaToken').onclick = async () => {
-  scriviToken($('token').value);
-  const esito = $('esitoToken');
-  if (!leggiToken()) { esito.textContent = 'Incolla prima il token.'; return; }
-  esito.textContent = 'Verifica in corso…';
+
+function aggiornaInfoNuovaMappa() {
+  const c = Number($('nmColonne').value);
+  if (!nuovaImmagine) { $('nmInfo').textContent = ''; return; }
+  const { larghezza, altezza } = nuovaImmagine;
+  $('nmInfo').textContent = c > 0
+    ? `Immagine ${larghezza}×${altezza} px → ${c} × ${Math.round(altezza / (larghezza / c) * 10) / 10} quadretti (${Math.round(larghezza / c)} px per quadretto).`
+    : `Immagine ${larghezza}×${altezza} px.`;
+}
+
+$('nmAvventura').onchange = (e) => { $('nmCampoNuovaAvv').hidden = e.target.value !== '__nuova'; };
+$('nmColonne').oninput = aggiornaInfoNuovaMappa;
+$('nmFile').onchange = async (e) => {
+  const f = e.target.files[0];
+  nuovaImmagine = null;
+  if (!f) { aggiornaInfoNuovaMappa(); return; }
   try {
-    const info = await github.infoRepo();
-    if (!info.permissions?.push) throw new Error('il token può leggere ma non scrivere: controlla il permesso "Contents: Read and write"');
-    esito.textContent = `✓ Token valido: posso salvare su ${info.full_name}.`;
-    app.salvataggio.errore = null;
-    aggiornaSalvataggio();
-  } catch (e) {
-    esito.textContent = `✗ ${e.message}`;
+    const bmp = await createImageBitmap(f);
+    nuovaImmagine = { file: f, larghezza: bmp.width, altezza: bmp.height };
+    bmp.close();
+    if (!$('nmColonne').value) $('nmColonne').value = Math.round(nuovaImmagine.larghezza / 50);
+    if (!$('nmNome').value) $('nmNome').value = f.name.replace(/\.[^.]+$/, '');
+  } catch {
+    avviso('Questo file non sembra un\'immagine', true);
   }
+  aggiornaInfoNuovaMappa();
 };
-$('rimuoviToken').onclick = () => {
-  scriviToken('');
-  $('token').value = '';
-  $('esitoToken').textContent = 'Token rimosso da questo browser.';
-  aggiornaSalvataggio();
+
+$('nmCrea').onclick = async () => {
+  const nome = $('nmNome').value.trim();
+  const colonne = Number($('nmColonne').value);
+  if (!nuovaImmagine) { avviso('Scegli l\'immagine della mappa', true); return; }
+  if (!nome) { avviso('Scrivi il nome della mappa', true); return; }
+  if (!(colonne > 0)) { avviso('Indica la larghezza in quadretti', true); return; }
+  let avv;
+  if ($('nmAvventura').value === '__nuova') {
+    const nomeAvv = $('nmNomeAvv').value.trim();
+    if (!nomeAvv) { avviso('Scrivi il nome della nuova avventura', true); return; }
+    let id = slug(nomeAvv);
+    while (app.indice.avventure.some((a) => a.id === id)) id += '-2';
+    avv = { id, nome: nomeAvv, mappe: [] };
+  } else {
+    avv = app.indice.avventure.find((a) => a.id === $('nmAvventura').value);
+  }
+  let id = slug(nome);
+  while (avv.mappe.some((m) => m.id === id)) id += '-2';
+  const cartella = `avventure/${avv.id}/${id}/`;
+  const ext = (nuovaImmagine.file.name.match(/\.([a-z0-9]+)$/i)?.[1] ?? 'png').toLowerCase();
+  const { larghezza, altezza } = nuovaImmagine;
+  const righe = Math.round(altezza / (larghezza / colonne) * 1000) / 1000;
+  const def = {
+    id, nome, immagine: `mappa.${ext}`,
+    griglia: { colonne, righe },
+    rotazioneIniziale: 0,
+    vistaIniziale: [colonne / 2, Math.round(righe / 2 * 100) / 100],
+    aree: [{
+      id: 'TUTTA', nome: 'Tutta la mappa', tipo: 'esterno', livello: 0,
+      visibileAllInizio: $('nmVisibile').checked, poligono: [[0, 0], [colonne, 0], [colonne, righe], [0, righe]],
+    }],
+    collegamenti: [],
+  };
+  const voce = { id, nome, cartella };
+  if ($('nmPulsante').checked) voce.pulsante = `📍 ${nome}`;
+  try {
+    $('nmCrea').disabled = true;
+    await scriviFile(cartella + def.immagine, nuovaImmagine.file);
+    await scriviJSON(cartella + 'aree.json', def);
+    avv.mappe.push(voce);
+    if (!app.indice.avventure.includes(avv)) app.indice.avventure.push(avv);
+    await scriviJSON('indice.json', app.indice);
+  } catch (e) {
+    avviso(`Non sono riuscito a creare la mappa: ${e.message}`, true, 10000);
+    return;
+  } finally {
+    $('nmCrea').disabled = false;
+  }
+  $('dlgNuovaMappa').close();
+  $('benvenutoVuoto').hidden = true;
+  popolaSelettore();
+  if (app.avventura?.id === avv.id && app.stato) {
+    app.avventura = avv;
+    popolaPulsantiMappe();
+    await apriMappa(id);
+  } else {
+    if (app.salvataggio?.sporco) await app.salvataggio.salvaOra();
+    await caricaAvventura(avv.id, id);
+  }
+  avviso('Mappa creata. Ora disegna le aree con "Modifica aree" (tasto 4) e premi "Salva aree".', false, 10000);
 };
+
+$('mnuNuovaMappa').onclick = () => { $('dlgMenu').close(); apriNuovaMappa(); };
+$('primaMappa').onclick = () => apriNuovaMappa();
 
 // ---------------------------------------------------------------- avvio
 
 app.editor = new Editor({
-  github,
   avviso,
   ridisegna,
   statoMappa,
@@ -1190,15 +1246,63 @@ app.editor = new Editor({
   aggiornaPannello: () => aggiornaPannello(),
 });
 
+// Schermata iniziale: serve la cartella MapFinder sul PC.
+async function chiediCartella() {
+  const scherma = $('benvenuto');
+  const msg = $('benvenutoMsg');
+  const bott = $('benvenutoBottoni');
+  bott.replaceChildren();
+  if (!supportata()) {
+    msg.textContent = 'Questo browser non può aprire cartelle del PC. Usa Google Chrome o Microsoft Edge su computer.';
+    scherma.hidden = false;
+    return new Promise(() => {});
+  }
+  const ricordata = await cartellaRicordata();
+  if (ricordata && (await permesso(ricordata))) { await usaCartella(ricordata); return; }
+  msg.textContent = ricordata
+    ? `Riapri la cartella "${ricordata.name}" per continuare (il browser chiede il permesso a ogni avvio).`
+    : 'Scegli la cartella MapFinder sul tuo PC: contiene mappe, aree e salvataggi. Se non ce l\'hai ancora, creane una vuota.';
+  scherma.hidden = false;
+  return new Promise((fine) => {
+    const bottone = (testo, primario, azione) => {
+      const b = document.createElement('button');
+      b.textContent = testo;
+      if (primario) b.className = 'primario';
+      b.onclick = async () => {
+        try { await azione(); scherma.hidden = true; fine(); } catch (e) {
+          if (e.name !== 'AbortError') avviso(e.message, true);
+        }
+      };
+      bott.append(b);
+    };
+    if (ricordata) {
+      bottone(`Riapri "${ricordata.name}"`, true, async () => {
+        if (!(await permesso(ricordata, true))) throw new Error('Permesso negato');
+        await usaCartella(ricordata);
+      });
+    }
+    bottone(ricordata ? 'Scegli un\'altra cartella…' : 'Apri cartella MapFinder…', !ricordata, () => scegliCartella());
+  });
+}
+
 async function avvia() {
   try {
+    await chiediCartella();
+    if (!(await esiste('indice.json'))) {
+      // Cartella nuova: crea un indice vuoto.
+      await scriviJSON('indice.json', { avventure: [] });
+    }
     app.indice = await caricaIndice();
+    app.indice.avventure ??= [];
     popolaSelettore();
-    const ultima = localStorage.getItem('mapfinder:avventura');
-    const avv = app.indice.avventure.find((a) => a.id === ultima) ?? app.indice.avventure[0];
     impostaModo('rivela');
+    if (!app.indice.avventure.some((a) => a.mappe?.length)) {
+      $('benvenutoVuoto').hidden = false;
+      return;
+    }
+    const ultima = localStorage.getItem('mapfinder:avventura');
+    const avv = app.indice.avventure.find((a) => a.id === ultima && a.mappe?.length) ?? app.indice.avventure.find((a) => a.mappe?.length);
     await caricaAvventura(avv.id);
-    if (!leggiToken()) avviso('Per salvare la partita su GitHub imposta il token (menu ☰ → Token GitHub)', false, 9000);
   } catch (e) {
     console.error(e);
     avviso(`Errore all'avvio: ${e.message}`, true, 20000);

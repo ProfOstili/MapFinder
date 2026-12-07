@@ -99,3 +99,11 @@ dialog a { color: var(--accento); }
 #dlgImmagine form { margin: 0; }
 #anteprimaImmagine { margin: 8px 0 12px; max-height: 68vh; overflow: auto; background: #0b0c0e; border-radius: 6px; text-align: center; }
 #anteprimaImmagine img { max-width: 100%; display: block; margin: 0 auto; }
+
+/* Schermata iniziale (cartella MapFinder) */
+#benvenuto, #benvenutoVuoto { position: fixed; inset: 0; background: rgba(10,11,13,.96); display: grid; place-items: center; z-index: 50; }
+#benvenuto[hidden], #benvenutoVuoto[hidden] { display: none; }
+.scheda-benvenuto { max-width: 520px; background: var(--pannello); border: 1px solid var(--bordo); border-radius: 12px; padding: 24px 28px; }
+.scheda-benvenuto h1 { margin: 0 0 10px; color: var(--accento); font-size: 24px; }
+#dlgNuovaMappa { width: 480px; }
+#dlgNuovaMappa form { margin: 0; }

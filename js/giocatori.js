@@ -2,7 +2,7 @@
 // sulle aree non esplorate. Riceve tutto dalla finestra del master tramite BroadcastChannel.
 
 import { CONFIG } from './config.js';
-import { caricaImmagineMappa } from './dati.js';
+import { immagineDaBlob } from './dati.js';
 import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato } from './nebbia.js';
 import { pxPerQuadretto } from './calibrazione.js';
 import { centroide } from './geometria.js';
@@ -326,14 +326,17 @@ async function ricevi(s) {
   }
   if (url !== urlImmagine) {
     urlImmagine = url;
+    if (immagine?.src.startsWith('blob:')) URL.revokeObjectURL(immagine.src);
     immagine = null;
+    // L'immagine arriva dal master (che la legge dalla cartella sul PC).
+    if (!s.immagine) { urlImmagine = null; return; }
     let img;
     try {
-      img = await caricaImmagineMappa(s.cartella, s.def);
+      img = await immagineDaBlob(s.immagine);
     } catch (e) {
       if (url !== urlImmagine) return;
-      urlImmagine = null; // riprova al prossimo messaggio del master
-      attesa.textContent = `${e.message}. Caricala dalla vista del master.`;
+      urlImmagine = null;
+      attesa.textContent = e.message;
       attesa.style.display = '';
       return;
     }
