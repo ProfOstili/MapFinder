@@ -1,5 +1,6 @@
 // Vista dei giocatori: mappa in scala reale (1 quadretto = 1 pollice) con il buio
 // sulle aree non esplorate. Riceve tutto dalla finestra del master tramite BroadcastChannel.
+import './installa.js';
 
 import { CONFIG } from './config.js';
 import { immagineDaBlob } from './dati.js';

@@ -9,3 +9,6 @@ master, scelta all'avvio (Chrome o Edge su computer).
 - `index.html` – vista del master
 - `giocatori.html` – vista da mettere sulla TV
 - `docs/formato-dati.md` – struttura della cartella dati
+
+Si può installare come app (Chrome/Edge: icona "Installa" nella barra degli indirizzi o ☰ → Installa)
+e funziona anche senza internet. Se si aggiungono file all'app, vanno elencati in `sw.js`.

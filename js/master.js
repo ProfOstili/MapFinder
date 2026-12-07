@@ -1,4 +1,5 @@
 // Vista del master: controlla cosa vedono i giocatori sulla TV.
+import './installa.js';
 
 import { CONFIG } from './config.js';
 import { caricaIndice, caricaDefinizione, trovaMappa, caricaImmagineMappa } from './dati.js';
