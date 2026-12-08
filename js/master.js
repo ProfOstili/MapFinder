@@ -1073,14 +1073,24 @@ $('copiaImmagine').onclick = async () => {
 
 $('apriMenu').onclick = () => $('dlgMenu').showModal();
 $('mnuCalibrazione').onclick = () => { $('dlgMenu').close(); apriCalibrazione(); };
-$('mnuCartella').onclick = async () => {
+async function cambiaCartella() {
   $('dlgMenu').close();
   if (app.salvataggio?.sporco && !(await app.salvataggio.salvaOra())) {
     if (!confirm('La partita non è stata salvata. Cambiare cartella lo stesso?')) return;
   }
   try { await scegliCartella(); } catch { return; }
   location.reload();
-};
+}
+$('mnuCartella').onclick = cambiaCartella;
+$('cambiaCartella').onclick = cambiaCartella;
+
+// Nome della cartella dati in uso, accanto al menu delle mappe.
+function mostraCartella() {
+  const nome = cartellaAperta()?.name;
+  const b = $('cambiaCartella');
+  b.textContent = nome ? `📁 ${nome}` : '📁 Cartella…';
+  b.title = nome ? `Cartella dati in uso: "${nome}". Clic per sceglierne un'altra` : 'Scegli la cartella dati';
+}
 $('mnuEsporta').onclick = () => {
   const blob = new Blob([JSON.stringify(app.stato, null, 1)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1382,8 +1392,14 @@ async function chiediCartella() {
     return new Promise(() => {});
   }
   const ricordata = await cartellaRicordata();
-  if (ricordata && (await permesso(ricordata))) { await usaCartella(ricordata); return; }
-  msg.textContent = ricordata
+  // Cartella spostata, rinominata o cancellata dopo l'ultima volta: va scelta di nuovo.
+  const sparita = `La cartella "${ricordata?.name}" non si trova più: forse l'hai spostata, rinominata o cancellata. Scegli dove si trova adesso.`;
+  let persa = false;
+  if (ricordata && (await permesso(ricordata).catch(() => false))) {
+    if (await esisteAncora(ricordata)) { await usaCartella(ricordata); return; }
+    persa = true;
+  }
+  msg.textContent = persa ? sparita : ricordata
     ? `Riapri la cartella "${ricordata.name}" per continuare (il browser chiede il permesso a ogni avvio).`
     : 'Scegli la cartella MapFinder sul tuo PC: contiene mappe, aree e salvataggi. Se non ce l\'hai ancora, creane una vuota.';
   scherma.hidden = false;
@@ -1399,17 +1415,33 @@ async function chiediCartella() {
       };
       bott.append(b);
     };
-    if (ricordata) {
+    if (ricordata && !persa) {
       bottone(`Riapri "${ricordata.name}"`, true, async () => {
-        if (!(await permesso(ricordata, true))) throw new Error('Permesso negato');
+        if (!(await permesso(ricordata, true).catch(() => false))) throw new Error('Permesso negato');
+        if (!(await esisteAncora(ricordata))) {
+          msg.textContent = sparita;
+          bott.firstChild.remove();
+          bott.firstChild.className = 'primario';
+          throw new Error(sparita);
+        }
         await usaCartella(ricordata);
         // Nello stesso clic, riattiva anche la cartella di backup esterna (se c'è).
         const bk = await cartellaBackupRicordata();
         if (bk) await permesso(bk, true).catch(() => {});
       });
     }
-    bottone(ricordata ? 'Scegli un\'altra cartella…' : 'Apri cartella MapFinder…', !ricordata, () => scegliCartella());
+    bottone(ricordata ? 'Scegli un\'altra cartella…' : 'Apri cartella MapFinder…', !ricordata || persa, () => scegliCartella());
   });
+}
+
+// false solo se la cartella non c'è più (spostata o cancellata); senza permesso non si può sapere.
+async function esisteAncora(h) {
+  try {
+    for await (const _ of h.keys()) break;
+    return true;
+  } catch (e) {
+    return e.name !== 'NotFoundError';
+  }
 }
 
 async function avvia() {
@@ -1422,6 +1454,7 @@ async function avvia() {
       await usaCartella(dati);
       avviso(`Le mappe erano nella sottocartella "${dati.name}": uso quella`, false, 7000);
     }
+    mostraCartella();
     app.backup = new Backup({ aggiorna: aggiornaBackup });
     app.backup.avvia().catch((e) => console.error(e));
     // Cartella nuova: l'indice si crea con la prima mappa.
