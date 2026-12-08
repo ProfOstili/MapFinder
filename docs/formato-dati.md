@@ -72,6 +72,31 @@ livello nella scheda "📖 Livello". Non va mai messo nel repository: i testi so
 Un'area senza voce propria usa quella dell'`alias` oppure quella del suo id senza la lettera finale
 (B9c → B9).
 
+### Schede dei mostri (`avventure/<avventura>/mostri.json`, facoltativo)
+
+Una scheda (`"tipo": "scheda"`) può rimandare alle statistiche complete con `"rif": ["id", …]` e indicare
+`"adattamento": "elite"` o `"debole"`. Le statistiche stanno in un solo file per avventura, anche questo
+mai nel repository (testi dei manuali):
+
+```json
+{
+  "mostri": {
+    "b1-mitflit": { "nome": "Mitflit", "grado": "Creatura -1", "tratti": ["LM", "PICCOLA", "FATATO"],
+      "fonte": "Manuale, pag. 201", "voci": [ [["Percezione ", "b"], ["+4; scurovisione", ""]] ] }
+  },
+  "regole": {
+    "cdPerLivello": { "-1": 13, "0": 14, "1": 15 }, "rarita": { "NON COMUNE": 2, "RARA": 5, "UNICA": 10 },
+    "abilita": { "FATATO": "Natura" }, "esiti": ["Successo …"], "identificare": "…",
+    "elite": ["…"], "debole": ["…"]
+  }
+}
+```
+
+`voci` è l'elenco delle righe della scheda; ogni riga è una lista di pezzi `[testo, stile]` con stile `b`
+(grassetto), `i` (corsivo) o vuoto. Nel pannello del master il nome della scheda e i nomi dei mostri nel
+testo diventano cliccabili e aprono le statistiche complete, la CD per Ricordare Conoscenze (livello,
+rarità, abilità per tratto) con l'esito del tiro e gli adattamenti élite/debole.
+
 ## Come si calcola il buio
 
 1. Si parte da tutto nero.

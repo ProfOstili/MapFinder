@@ -15,6 +15,12 @@ export async function caricaDescrizioni(cartella) {
   try { return await leggiJSON(`${cartella}descrizioni.json`); } catch { return null; }
 }
 
+// Schede complete dei mostri citati nell'avventura (facoltativo): avventure/<avv>/mostri.json.
+// { "mostri": { id: { nome, grado, tratti, fonte, voci: [[[testo, 'b'|'i'|''], …], …] } }, "regole": { … } }
+export async function caricaMostri(cartellaAvventura) {
+  try { return await leggiJSON(`${cartellaAvventura}mostri.json`); } catch { return null; }
+}
+
 export function immagineDaBlob(blob) {
   return new Promise((ok, ko) => {
     const url = URL.createObjectURL(blob);

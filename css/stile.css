@@ -129,3 +129,33 @@ dialog a { color: var(--accento); }
 .avventura .scheda-stat .corpo { white-space: pre-line; padding: 5px 8px; }
 .avventura .riquadro { background: #262a31; border: 1px solid var(--bordo); border-radius: 5px; padding: 6px 9px; margin: 0 0 8px; font-size: 12.5px; }
 .avventura .riquadro b { display: block; color: var(--accento); margin-bottom: 3px; }
+
+/* Mostri: link nei testi e finestra con la scheda completa (mostri.json) */
+.avventura a.mostro { color: inherit; text-decoration: underline dotted #c9604f; text-underline-offset: 2px; cursor: pointer; }
+.avventura a.mostro:hover { color: #c9604f; }
+.avventura .scheda-stat .testata { align-items: center; }
+.avventura .scheda-stat .testata span { margin-left: auto; }
+.avventura .scheda-stat button.nome-mostro { all: unset; font-weight: bold; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.avventura .scheda-stat button.apri-mostro { padding: 0 5px; font-size: 13px; background: #f6e7e2; border: 0; border-radius: 3px; cursor: pointer; }
+#dlgMostro { width: 600px; max-width: 94vw; max-height: 88vh; overflow: auto; font-size: 13px; line-height: 1.45; }
+#dlgMostro h2 { margin-bottom: 4px; }
+#dlgMostro .grado-mostro { font-size: 13px; font-weight: normal; color: var(--tenue); }
+#dlgMostro .nota { color: var(--tenue); margin: 4px 0 8px; }
+#dlgMostro .fonte { font-size: 11.5px; color: var(--tenue); text-align: right; margin-top: 4px; }
+#dlgMostro .adattamento { border: 1px solid #a87a2c; background: #2e2717; border-radius: 5px; padding: 6px 9px; margin: 8px 0; }
+#dlgMostro .adattamento ul { margin: 4px 0 0; padding-left: 18px; }
+#dlgMostro .ricordare { border: 1px solid #3f6a8a; background: #18232c; border-radius: 5px; padding: 6px 9px; margin: 8px 0; }
+#dlgMostro .ricordare .cd { font-weight: bold; font-size: 15px; color: #9cd0f5; }
+#dlgMostro .riga-tiro { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+#dlgMostro .riga-tiro input { width: 70px; }
+#dlgMostro .esito { margin-top: 5px; padding: 4px 7px; border-radius: 4px; }
+#dlgMostro .esito:empty { display: none; }
+#dlgMostro .esito-3 { background: #1f4a2a; } #dlgMostro .esito-2 { background: #24402b; }
+#dlgMostro .esito-1 { background: #3c3320; } #dlgMostro .esito-0 { background: #4a2020; }
+#dlgMostro .scheda-manuale { border: 1px solid #6b2a24; border-radius: 5px; margin: 10px 0 0; }
+#dlgMostro .scheda-manuale .testata { display: flex; justify-content: space-between; background: #5a2320; color: #f6e7e2; padding: 4px 9px; }
+#dlgMostro .scheda-manuale .tratti { display: flex; flex-wrap: wrap; gap: 3px; padding: 5px 9px 0; }
+#dlgMostro .scheda-manuale .tratti span { font-size: 10.5px; font-weight: bold; background: #5a2320; color: #f6e7e2; border-radius: 3px; padding: 0 5px; }
+#dlgMostro .scheda-manuale .corpo { padding: 5px 9px; }
+#dlgMostro .scheda-manuale .voce { margin: 0 0 3px; padding-left: 10px; text-indent: -10px; }
+#dlgMostro .scheda-manuale .fonte { padding: 0 9px 5px; }

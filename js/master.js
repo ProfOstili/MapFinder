@@ -2,7 +2,7 @@
 import './installa.js';
 
 import { CONFIG } from './config.js';
-import { caricaIndice, caricaDefinizione, caricaDescrizioni, trovaMappa, caricaImmagineMappa } from './dati.js';
+import { caricaIndice, caricaDefinizione, caricaDescrizioni, caricaMostri, trovaMappa, caricaImmagineMappa } from './dati.js';
 import {
   supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
   cartellaBackupRicordata, scegliCartellaBackup, ricordaCartellaBackup, cercaCartellaDati,
@@ -45,6 +45,8 @@ const app = {
   salvataggio: null,
   editor: null,
   descrizioni: null,        // testi dell'avventura della mappa attiva (descrizioni.json), se ci sono
+  mostri: null,             // schede complete dei mostri dell'avventura (mostri.json), se ci sono
+  mostriDa: null,           // cartella da cui sono state lette
   scheda: 'aree',           // pannello laterale: 'aree' | 'diario' | 'livello'
   areaNote: null,           // id dell'area di cui il pannello mostra le note
   cartiglio: null,          // id dell'area le cui note sono mostrate sulla TV
@@ -430,16 +432,151 @@ function nomeMaster(a) {
 
 function testoAvventura(s) {
   const box = h('div', { className: 'avventura' });
+  const nomi = nomiMostri(s.blocchi ?? []);
+  const testo = (t) => collegaMostri(t, nomi);
   for (const b of s.blocchi ?? []) {
-    if (b.tipo === 'leggere') box.append(h('div', { className: 'da-leggere', textContent: b.testo }));
+    if (b.tipo === 'leggere') box.append(h('div', { className: 'da-leggere' }, testo(b.testo)));
     else if (b.tipo === 'scheda') {
+      const completa = b.rif?.some((r) => app.mostri?.mostri?.[r]);
       box.append(h('div', { className: 'scheda-stat' },
-        h('div', { className: 'testata' }, h('b', { textContent: b.nome }), b.grado ? h('span', { textContent: b.grado }) : null),
+        h('div', { className: 'testata' },
+          completa ? h('button', { className: 'nome-mostro', textContent: b.nome, title: 'Statistiche complete dal manuale', onclick: () => apriMostro(b) })
+            : h('b', { textContent: b.nome }),
+          b.grado ? h('span', { textContent: b.grado }) : null,
+          completa ? h('button', { className: 'apri-mostro', textContent: '📘', title: 'Statistiche complete dal manuale', onclick: () => apriMostro(b) }) : null),
         h('div', { className: 'corpo', textContent: b.testo })));
     } else if (b.tipo === 'riquadro') {
-      box.append(h('div', { className: 'riquadro' }, h('b', { textContent: b.titolo }), h('div', { textContent: b.testo })));
-    } else box.append(h('p', { textContent: b.testo }));
+      box.append(h('div', { className: 'riquadro' }, h('b', { textContent: b.titolo }), h('div', {}, testo(b.testo))));
+    } else box.append(h('p', {}, testo(b.testo)));
   }
+  return box;
+}
+
+// ---------------------------------------------------------------- mostri (mostri.json)
+
+const PAROLE_TRATTI = /\b(UNICA|UNICO|NON COMUNE|RARA|RARO|COMPLESSO|TRAPPOLA|MECCANICO|MAGICO|INFESTAZIONE)\b/;
+const NOMI_TROPPO_COMUNI = new Set(['ombra', 'lupo', 'fantasma popolano', 'evangelista']);
+
+// Nomi con cui la stanza cita i suoi mostri: "MITFLIT (3)", "MIMNIVIX · RAGNI DEI SOGNI (2)", più il nome nel manuale.
+function nomiMostri(blocchi) {
+  const schede = blocchi.filter((b) => b.tipo === 'scheda' && b.rif?.some((r) => app.mostri?.mostri?.[r]));
+  const nomi = [];
+  const aggiungi = (n, b) => { if (n.length > 2 && !nomi.some(([x]) => x === n)) nomi.push([n, b]); };
+  // prima i nomi delle schede dell'avventura, poi quelli del manuale (a parità di nome vince la scheda)
+  for (const b of schede) {
+    for (const parte of b.nome.split('·')) {
+      const n = parte.replace(/\(\d+\)/g, '').trim();
+      if (n && !PAROLE_TRATTI.test(n)) aggiungi(n.toLowerCase(), b);
+    }
+  }
+  for (const b of schede) {
+    for (const r of b.rif) {
+      const n = app.mostri.mostri[r]?.nome?.toLowerCase();
+      if (n && !NOMI_TROPPO_COMUNI.has(n)) aggiungi(n, b);
+    }
+  }
+  return nomi.sort((x, y) => y[0].length - x[0].length);
+}
+
+// Testo con i nomi dei mostri cliccabili.
+function collegaMostri(testo, nomi) {
+  if (!nomi.length || !testo) return testo ?? '';
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, "['’]");
+  const re = new RegExp(`(?<![\\p{L}])(${nomi.map(([n]) => esc(n)).join('|')})(?![\\p{L}])`, 'giu');
+  const fr = document.createDocumentFragment();
+  let da = 0;
+  for (const m of testo.matchAll(re)) {
+    const trovato = m[0].toLowerCase().replace(/’/g, "'");
+    const voce = nomi.find(([n]) => n.replace(/’/g, "'") === trovato);
+    if (!voce) continue;
+    fr.append(testo.slice(da, m.index), h('a', { className: 'mostro', textContent: m[0], href: '#',
+      title: 'Statistiche complete', onclick: (e) => { e.preventDefault(); apriMostro(voce[1]); } }));
+    da = m.index + m[0].length;
+  }
+  fr.append(testo.slice(da));
+  return fr;
+}
+
+function righeStat(voci) {
+  return voci.map((v) => h('div', { className: 'voce' },
+    ...v.map(([t, stile]) => (stile === 'b' ? h('b', { textContent: t }) : stile === 'i' ? h('i', { textContent: t }) : t))));
+}
+
+// Finestra con le statistiche complete, Ricordare Conoscenze e gli adattamenti élite/debole.
+function apriMostro(scheda) {
+  const dati = app.mostri;
+  const regole = dati.regole ?? {};
+  const voci = (scheda.rif ?? []).map((r) => dati.mostri[r]).filter(Boolean);
+  if (!voci.length) return;
+  const corpo = $('corpoMostro');
+  corpo.replaceChildren();
+
+  const grado = scheda.grado ?? voci[0].grado;
+  const livello = Number(/-?\d+/.exec(grado)?.[0] ?? 0);
+  corpo.append(h('h2', {}, `${scheda.nome} `, h('span', { className: 'grado-mostro', textContent: grado })));
+  if (voci.length > 1 || !/^\S+$/.test(voci[0].nome) || !scheda.nome.toLowerCase().startsWith(voci[0].nome.toLowerCase())) {
+    corpo.append(h('p', { className: 'nota', textContent: `Nel manuale: ${voci.map((v) => `${v.nome} (${v.grado})`).join(' + ')}. `
+      + (/UNIC/.test(scheda.nome) ? 'Le statistiche proprie di questo PNG sono nella scheda dell\'avventura; qui c\'è la creatura su cui si basa.' : '') }));
+  }
+
+  if (scheda.adattamento && regole[scheda.adattamento]) {
+    corpo.append(h('div', { className: 'adattamento' },
+      h('b', { textContent: scheda.adattamento === 'elite' ? 'Versione d\'élite: applica alla scheda del manuale' : 'Versione debole: applica alla scheda del manuale' }),
+      h('ul', {}, ...regole[scheda.adattamento].map((r) => h('li', { textContent: r }))),
+      h('div', { className: 'fonte', textContent: regole.fonteAdattamenti ?? '' })));
+  }
+
+  corpo.append(ricordareConoscenze(scheda, voci, livello, regole));
+
+  for (const v of voci) {
+    corpo.append(h('div', { className: 'scheda-manuale' },
+      h('div', { className: 'testata' }, h('b', { textContent: v.nome.toUpperCase() }), h('span', { textContent: v.grado })),
+      v.tratti?.length ? h('div', { className: 'tratti' }, ...v.tratti.map((t) => h('span', { textContent: t }))) : null,
+      h('div', { className: 'corpo' }, ...righeStat(v.voci)),
+      h('div', { className: 'fonte', textContent: v.fonte })));
+  }
+  const dlg = $('dlgMostro');
+  if (!dlg.open) dlg.showModal();
+  corpo.scrollTop = 0;
+}
+
+function ricordareConoscenze(scheda, voci, livello, regole) {
+  const testoTratti = [scheda.nome.toUpperCase(), ...voci.flatMap((v) => v.tratti ?? [])].join(' | ');
+  const rarita = Object.entries(regole.rarita ?? {}).find(([k]) => new RegExp(`\\b${k}\\b`).test(testoTratti));
+  const base = regole.cdPerLivello?.[String(livello)];
+  const box = h('div', { className: 'ricordare' }, h('b', { textContent: 'Ricordare Conoscenze' }));
+  if (base == null) return box;
+  const cd = base + (rarita?.[1] ?? 0);
+  const abilita = [...new Set(Object.entries(regole.abilita ?? {})
+    .filter(([k]) => new RegExp(`(^|[ |])${k}($|[ |])`).test(testoTratti))
+    .flatMap(([, v]) => v.split(', ')))];
+  box.append(
+    h('div', {}, h('span', { className: 'cd', textContent: `CD ${cd}` }),
+      ` livello ${livello}${rarita ? ` (${rarita[0].toLowerCase()} +${rarita[1]})` : ''}`
+      + (abilita.length ? ` · ${abilita.join(', ')}` : '') + ' · oppure una Sapienza adatta'),
+  );
+  const esito = h('div', { className: 'esito' });
+  const tiro = h('input', { type: 'number', placeholder: 'tiro', title: 'Risultato della prova (dado + modificatore)' });
+  const naturale = h('select', { title: 'Risultato del dado' },
+    h('option', { value: '', textContent: 'dado normale' }), h('option', { value: '20', textContent: '20 naturale' }),
+    h('option', { value: '1', textContent: '1 naturale' }));
+  const calcola = () => {
+    const n = Number(tiro.value);
+    if (tiro.value === '') { esito.replaceChildren(); return; }
+    let grado = n >= cd + 10 ? 3 : n >= cd ? 2 : n <= cd - 10 ? 0 : 1;
+    if (naturale.value === '20') grado = Math.min(3, grado + 1);
+    if (naturale.value === '1') grado = Math.max(0, grado - 1);
+    const nomi = ['Fallimento Critico', 'Fallimento', 'Successo', 'Successo Critico'];
+    const regola = (regole.esiti ?? []).find((t) => t.startsWith(nomi[grado] + ' ') && !t.startsWith(nomi[grado] + ' Critico'));
+    esito.className = `esito esito-${grado}`;
+    esito.replaceChildren(h('b', { textContent: nomi[grado] }), ' ',
+      regola ? regola.slice(nomi[grado].length + 1) : 'Non ricorda nulla di utile (nessuna informazione).');
+  };
+  tiro.oninput = calcola;
+  naturale.onchange = calcola;
+  box.append(h('div', { className: 'riga-tiro' }, 'Il giocatore ha fatto ', tiro, naturale), esito);
+  if (regole.identificare) box.append(h('p', { className: 'nota', textContent: regole.identificare }));
+  if (regole.fonteRicordare) box.append(h('div', { className: 'fonte', textContent: regole.fonteRicordare }));
   return box;
 }
 
@@ -857,6 +994,11 @@ async function apriMappa(mappaId, { segna = true } = {}) {
     def = await caricaDefinizione(voce.cartella);
   }
   const descrizioni = await caricaDescrizioni(voce.cartella);
+  const cartellaAvventura = voce.cartella.replace(/[^/]+\/?$/, '');
+  if (app.mostriDa !== cartellaAvventura) {
+    app.mostri = await caricaMostri(cartellaAvventura);
+    app.mostriDa = cartellaAvventura;
+  }
   let immagine;
   try {
     immagine = await caricaImmagineMappa(voce.cartella, def);
