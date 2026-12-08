@@ -16,7 +16,8 @@ button:disabled { opacity: .5; cursor: default; }
 input[type=number], input[type=text], input[type=password], input[type=date] { background: #121418; border: 1px solid var(--bordo); border-radius: 6px; padding: 5px 8px; }
 input[type=date] { color-scheme: dark; }
 
-#barra { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 12px; background: var(--pannello); border-bottom: 1px solid var(--bordo); }
+#barra { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; background: var(--pannello); border-bottom: 1px solid var(--bordo); }
+#barra .riga { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
 .gruppo { display: flex; gap: 6px; align-items: center; }
 #cambiaCartella { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .logo { color: var(--accento); margin-right: 4px; }
@@ -181,14 +182,21 @@ dialog a { color: var(--accento); }
 #dlgMostro .voce.evidenziata { background: #3a3220; outline: 1px solid #6b5420; border-radius: 3px; }
 
 /* Orologio di gioco (orologio.js) */
-#orologio { gap: 6px; }
+#orologio { gap: 6px; flex: 0 0 580px; margin-left: auto; } /* in fondo a destra; si allarga solo se il testo non ci sta */
 #orologio #tempoTesto { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accento); }
-#orologio #tempoCursore { width: 130px; }
-#orologio button[data-salto] { padding: 4px 7px; font-size: 12.5px; }
-#orologio #tempoVelocita { font-size: 12.5px; padding: 4px 6px; }
+#orologio #tempoCursore { flex: 1; width: 60px; min-width: 60px; }
+#comandiTempo button[data-salto] { padding: 4px 7px; font-size: 12.5px; }
+#comandiTempo #tempoVelocita { font-size: 12.5px; padding: 4px 6px; }
 #tempoVia { min-width: 34px; }
 .opzioni-tempo { border: 1px solid var(--bordo); border-radius: 8px; margin-top: 12px; padding: 6px 10px; }
 .opzioni-tempo .riga { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .opzioni-tempo input[type=number] { width: 70px; }
 #dlgFascia .riga { display: flex; flex-wrap: wrap; gap: 8px; }
-#orologio[hidden] { display: none; }
+#orologio[hidden], #comandiTempo[hidden] { display: none; }
+#dlgGruppo { width: 440px; }
+#listaGruppo { margin: 10px 0; }
+#listaGruppo .personaggio { display: flex; gap: 6px; align-items: center; }
+#listaGruppo .personaggio input { flex: 1; }
+#listaGruppo .personaggio .usi { font-size: 12px; color: var(--tenue); white-space: nowrap; }
+#dlgGruppo .nuovo-personaggio input { flex: 1; }
+#comandiTempo { margin-left: auto; }

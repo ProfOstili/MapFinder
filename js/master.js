@@ -23,6 +23,7 @@ import {
   assicuraDiario, noteArea, conteggiMappa, aggiungiNota, eliminaNota, ricordaAutore, rinominaAreaNelDiario,
   piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
 } from './diario.js';
+import { personaggi, usiPersonaggio, aggiungiPersonaggio, rinominaPersonaggio, togliPersonaggio } from './gruppo.js';
 import { assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, formattaMo } from './bottino.js';
 import {
   MESI, VELOCITA, assicuraTempo, momento, fasciaDi, fasciaSuccessiva, limitiFascia, testoData, testoOra, datiTV,
@@ -873,7 +874,9 @@ function mostraCartiglio(areaId) {
 
 function selettoreAutore(valore, onchange) {
   const sel = h('select');
-  for (const nome of app.stato.autori) sel.append(h('option', { value: nome, textContent: nome, selected: nome === valore }));
+  const nomi = [...app.stato.autori];
+  if (valore && !nomi.includes(valore)) nomi.push(valore);
+  for (const nome of nomi) sel.append(h('option', { value: nome, textContent: nome, selected: nome === valore }));
   sel.append(h('option', { value: '__nuovo', textContent: 'Nuovo nome…' }));
   sel.onchange = () => {
     if (sel.value === '__nuovo') {
@@ -1194,7 +1197,7 @@ addEventListener('keydown', (e) => {
 
 // ---------------------------------------------------------------- orologio di gioco (orologio.js)
 
-const orologio = { via: false, ultimo: 0, ultimoSalvataggio: 0, inviatoTV: null };
+const orologio = { via: false, ultimo: 0, ultimoSalvataggio: 0, inviatoTV: null, chiestoAvvio: false };
 const tempo = () => assicuraTempo(app.stato);
 
 function aggiornaOrologio() {
@@ -1203,12 +1206,27 @@ function aggiornaOrologio() {
   const m = momento(t);
   const f = fasciaDi(m.minutiGiorno);
   $('orologio').hidden = false;
+  $('comandiTempo').hidden = false;
   $('tempoVia').textContent = orologio.via ? '⏸' : '▶';
   $('tempoVia').classList.toggle('attivo', orologio.via);
   $('tempoTesto').textContent = `${f.icona} ${testoData(m)} · ${testoOra(m)} · ${f.nome} · Giorno ${m.giornoCampagna}`;
   if (document.activeElement !== $('tempoCursore')) $('tempoCursore').value = m.minutiGiorno;
   $('tempoVelocita').value = String(t.velocita);
   inviaTempo();
+  if (!orologio.chiestoAvvio) chiediAvvioTempo();
+}
+
+// A ogni avvio dell'app, la prima volta che compare l'orologio: chiede se far scorrere il tempo.
+function chiediAvvioTempo() {
+  orologio.chiestoAvvio = true;
+  if (orologio.via) return;
+  const t = tempo();
+  const m = momento(t);
+  $('avvioTempoTesto').textContent = `Nel gioco è ${testoData(m)}, ore ${testoOra(m)}. `
+    + `Il tempo scorre a ${t.velocita}′ di gioco per ogni minuto reale; si ferma con ▶ o con la barra spaziatrice.`;
+  $('avvioTempoSi').onclick = () => { $('dlgAvvioTempo').close(); avviaTempo(true); };
+  $('avvioTempoNo').onclick = () => $('dlgAvvioTempo').close();
+  if (!$('dlgAvvioTempo').open) $('dlgAvvioTempo').showModal();
 }
 
 // Alla TV va solo ciò che cambia quello che vede (fascia, data, buio), non ogni minuto.
@@ -1567,6 +1585,63 @@ $('copiaImmagine').onclick = async () => {
 
 $('apriMenu').onclick = () => { compilaOpzioniTempo(); $('dlgMenu').showModal(); };
 $('mnuCalibrazione').onclick = () => { $('dlgMenu').close(); apriCalibrazione(); };
+
+// ---- personaggi del gruppo (gruppo.js)
+
+function apriGruppo() {
+  if (!app.stato) { avviso("Apri prima una mappa dell'avventura", true); return; }
+  $('dlgMenu').close();
+  disegnaGruppo();
+  $('nuovoPersonaggio').value = '';
+  $('dlgGruppo').showModal();
+  $('nuovoPersonaggio').focus();
+}
+
+function gruppoCambiato() {
+  diarioCambiato();
+  disegnaGruppo();
+}
+
+function disegnaGruppo() {
+  const lista = $('listaGruppo');
+  lista.replaceChildren();
+  const nomi = personaggi(app.stato);
+  if (!nomi.length) lista.append(h('p', { className: 'nota', textContent: 'Nessun personaggio: aggiungili qui sotto.' }));
+  for (const nome of nomi) {
+    const u = usiPersonaggio(app.stato, nome);
+    const usi = [u.note && `${u.note} ${u.note === 1 ? 'nota' : 'note'}`, u.oggetti && `${u.oggetti} ${u.oggetti === 1 ? 'oggetto' : 'oggetti'}`]
+      .filter(Boolean).join(' · ');
+    const campo = h('input', { type: 'text', value: nome, maxLength: 40, title: 'Scrivi il nuovo nome e premi Invio' });
+    const rinomina = () => {
+      const errore = rinominaPersonaggio(app.stato, nome, campo.value);
+      if (errore) { avviso(errore, true); campo.value = nome; return; }
+      if (campo.value.trim() !== nome) gruppoCambiato();
+    };
+    campo.onchange = rinomina;
+    campo.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); campo.blur(); } };
+    const togli = h('button', { className: 'pericolo', textContent: '✕', title: 'Togli dal gruppo' });
+    togli.onclick = () => {
+      const resta = usi ? `
+${nome} resta nelle note e negli oggetti che ha già (${usi}).` : '';
+      if (!confirm(`Togliere ${nome} dal gruppo?${resta}`)) return;
+      togliPersonaggio(app.stato, nome);
+      gruppoCambiato();
+    };
+    lista.append(h('div', { className: 'personaggio' }, campo, h('span', { className: 'usi', textContent: usi }), togli));
+  }
+}
+
+function nuovoPersonaggio() {
+  const errore = aggiungiPersonaggio(app.stato, $('nuovoPersonaggio').value);
+  if (errore) { avviso(errore, true); return; }
+  $('nuovoPersonaggio').value = '';
+  gruppoCambiato();
+  $('nuovoPersonaggio').focus();
+}
+
+$('mnuGruppo').onclick = apriGruppo;
+$('aggiungiPersonaggio').onclick = nuovoPersonaggio;
+$('nuovoPersonaggio').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); nuovoPersonaggio(); } };
 async function cambiaCartella() {
   $('dlgMenu').close();
   if (app.salvataggio?.sporco && !(await app.salvataggio.salvaOra())) {

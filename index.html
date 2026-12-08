@@ -12,42 +12,50 @@
 </head>
 <body>
 <header id="barra">
-  <div class="gruppo">
-    <strong class="logo">MapFinder</strong>
-    <select id="selMappa" title="Avventura e mappa"></select>
-    <button id="cambiaCartella" class="cartella" title="Cartella dati in uso: clic per sceglierne un'altra">📁 …</button>
+  <div class="riga">
+    <div class="gruppo">
+      <strong class="logo">MapFinder</strong>
+      <select id="selMappa" title="Avventura e mappa"></select>
+      <button id="cambiaCartella" class="cartella" title="Cartella dati in uso: clic per sceglierne un'altra">📁 …</button>
+    </div>
+    <div class="gruppo" id="salvataggio">
+      <div id="timer"><span id="testoSalvataggio">…</span><div id="barraTimer"><div></div></div></div>
+      <span id="pulsantiMappe"></span>
+      <button id="salvaOra">Salva ora</button>
+      <button id="apriMenu" title="Altre opzioni">☰</button>
+    </div>
   </div>
-  <div class="gruppo" id="strumenti">
-    <button data-modo="rivela" title="Clic su un'area: rivela/nascondi. Doppio clic: centra la TV lì. (tasto 1)">Rivela aree</button>
-    <button data-modo="pennello-r" title="Trascina per rivelare a mano (tasto 2)">Pennello: rivela</button>
-    <button data-modo="pennello-c" title="Trascina per ricoprire (tasto 3)">Pennello: copri</button>
-    <label class="raggio" title="Raggio del pennello in quadretti">Raggio <input id="raggio" type="range" min="0.5" max="6" step="0.5" value="1.5"> <span id="raggioVal">1,5</span></label>
-    <button data-modo="modifica" title="Modifica i poligoni delle aree (tasto 4)">Modifica aree</button>
+  <div class="riga">
+    <div class="gruppo" id="strumenti">
+      <button data-modo="rivela" title="Clic su un'area: rivela/nascondi. Doppio clic: centra la TV lì. (tasto 1)">Rivela aree</button>
+      <button data-modo="pennello-r" title="Trascina per rivelare a mano (tasto 2)">Pennello: rivela</button>
+      <button data-modo="pennello-c" title="Trascina per ricoprire (tasto 3)">Pennello: copri</button>
+      <label class="raggio" title="Raggio del pennello in quadretti">Raggio <input id="raggio" type="range" min="0.5" max="6" step="0.5" value="1.5"> <span id="raggioVal">1,5</span></label>
+      <button data-modo="modifica" title="Modifica i poligoni delle aree (tasto 4)">Modifica aree</button>
+    </div>
+    <div class="gruppo" id="orologio" hidden>
+      <button id="tempoVia" class="interruttore" title="Avvia o ferma il tempo (barra spaziatrice)">▶</button>
+      <span id="tempoTesto" title="Data e ora nel mondo di gioco"></span>
+      <input id="tempoCursore" type="range" min="0" max="1439" step="1" title="Ora del giorno: trascina per spostarla">
+    </div>
   </div>
-  <div class="gruppo">
-    <span class="zoomtv" title="Zoom della vista giocatori (tasti + e −). Clic sul valore: torna alla scala reale"><button id="zoomMeno">−</button><button id="zoomVal" class="valore">100%</button><button id="zoomPiu">+</button></span>
-    <button id="ruotaSx" title="Ruota la vista TV di 90° in senso antiorario">⟲</button>
-    <button id="ruotaDx" title="Ruota la vista TV di 90° in senso orario">⟳</button>
-    <button id="panoramica" class="interruttore" title="Mostra sulla TV tutta la parte esplorata (temporaneo)">Panoramica</button>
-    <button id="creaImmagine" title="Crea un'immagine della mappa esplorata con il diario di viaggio, da dare ai giocatori">📷 Immagine</button>
-    <button id="apriGiocatori" title="Apre la finestra da trascinare sulla TV">Finestra giocatori</button>
-    <span id="statoGiocatori" class="spia" title="Stato della finestra giocatori"></span>
-  </div>
-  <div class="gruppo" id="orologio" hidden>
-    <button id="tempoVia" class="interruttore" title="Avvia o ferma il tempo (barra spaziatrice)">▶</button>
-    <span id="tempoTesto" title="Data e ora nel mondo di gioco"></span>
-    <input id="tempoCursore" type="range" min="0" max="1439" step="1" title="Ora del giorno: trascina per spostarla">
-    <select id="tempoVelocita" title="Minuti di gioco per ogni minuto reale"></select>
-    <button data-salto="10" title="Avanti di 10 minuti">+10′</button>
-    <button data-salto="60" title="Avanti di un'ora">+1h</button>
-    <button data-salto="riposo" title="Riposo di 8 ore">Riposo 8h</button>
-    <button data-salto="giorno" title="Giorno dopo, all'alba (5:00)">Giorno dopo</button>
-  </div>
-  <div class="gruppo" id="salvataggio">
-    <div id="timer"><span id="testoSalvataggio">…</span><div id="barraTimer"><div></div></div></div>
-    <span id="pulsantiMappe"></span>
-    <button id="salvaOra">Salva ora</button>
-    <button id="apriMenu" title="Altre opzioni">☰</button>
+  <div class="riga">
+    <div class="gruppo" id="vista">
+      <span class="zoomtv" title="Zoom della vista giocatori (tasti + e −). Clic sul valore: torna alla scala reale"><button id="zoomMeno">−</button><button id="zoomVal" class="valore">100%</button><button id="zoomPiu">+</button></span>
+      <button id="ruotaSx" title="Ruota la vista TV di 90° in senso antiorario">⟲</button>
+      <button id="ruotaDx" title="Ruota la vista TV di 90° in senso orario">⟳</button>
+      <button id="panoramica" class="interruttore" title="Mostra sulla TV tutta la parte esplorata (temporaneo)">Panoramica</button>
+      <button id="creaImmagine" title="Crea un'immagine della mappa esplorata con il diario di viaggio, da dare ai giocatori">📷 Immagine</button>
+      <button id="apriGiocatori" title="Apre la finestra da trascinare sulla TV">Finestra giocatori</button>
+      <span id="statoGiocatori" class="spia" title="Stato della finestra giocatori"></span>
+    </div>
+    <div class="gruppo" id="comandiTempo" hidden>
+      <select id="tempoVelocita" title="Minuti di gioco per ogni minuto reale"></select>
+      <button data-salto="10" title="Avanti di 10 minuti">+10′</button>
+      <button data-salto="60" title="Avanti di un'ora">+1h</button>
+      <button data-salto="riposo" title="Riposo di 8 ore">Riposo 8h</button>
+      <button data-salto="giorno" title="Giorno dopo, all'alba (5:00)">Giorno dopo</button>
+    </div>
   </div>
 </header>
 
@@ -124,6 +132,7 @@
 <dialog id="dlgMenu">
   <h2>Opzioni</h2>
   <div class="colonna">
+    <button id="mnuGruppo">👥 Personaggi del gruppo…</button>
     <button id="mnuCalibrazione">Calibrazione TV…</button>
     <button id="mnuInstalla" class="primario" hidden>⬇ Installa MapFinder sul PC</button>
     <button id="mnuNuovaMappa">Nuova mappa…</button>
@@ -153,6 +162,27 @@
     <button id="fasciaPassa" class="primario"></button>
     <button id="fasciaRicomincia"></button>
     <button id="fasciaFermo">Resta fermo</button>
+  </div>
+</dialog>
+
+<dialog id="dlgGruppo">
+  <h2>👥 Personaggi del gruppo</h2>
+  <p class="nota">Valgono per questa avventura: i nomi compaiono nel diario, nel bottino e negli acquisti.
+    Rinominare un personaggio aggiorna anche le sue note e i suoi oggetti.</p>
+  <div id="listaGruppo" class="colonna"></div>
+  <div class="riga nuovo-personaggio">
+    <input id="nuovoPersonaggio" type="text" placeholder="Nome del personaggio" maxlength="40">
+    <button id="aggiungiPersonaggio" class="primario">Aggiungi</button>
+  </div>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="dlgAvvioTempo">
+  <h2>Avviare il tempo?</h2>
+  <p id="avvioTempoTesto"></p>
+  <div class="riga">
+    <button id="avvioTempoSi" class="primario">▶ Avvia il tempo</button>
+    <button id="avvioTempoNo">Non ora</button>
   </div>
 </dialog>
 

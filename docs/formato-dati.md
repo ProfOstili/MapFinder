@@ -171,6 +171,8 @@ del pannello raccoglie il bottino per personaggio e gli oggetti ancora da trovar
 
 `diario`, `autori` e `bottino` sono facoltativi: gli stati salvati prima restano validi. Nel `bottino`
 `area` è la sezione dei testi (E23 anche per le aree E23a…E23e) e i nomi di `chi` sono quelli di `autori`.
+`autori` è anche l'elenco dei personaggi del gruppo, gestito da ☰ → Personaggi del gruppo (`js/gruppo.js`):
+rinominare un personaggio aggiorna `diario[].autore` e `bottino[].chi`.
 
 `tempo` è l'orologio di gioco (facoltativo): `minuti` di gioco trascorsi dalla mezzanotte di `dataIniziale`
 (anno nel Calendario di Absalom), `velocita` in minuti di gioco per minuto reale. Mesi e giorni della

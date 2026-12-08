@@ -18,6 +18,7 @@ const FILE = [
   'js/dati.js',
   'js/diario.js',
   'js/editor.js',
+  'js/gruppo.js',
   'js/geometria.js',
   'js/giocatori.js',
   'js/immagine.js',
