@@ -48,6 +48,30 @@ Coordinate in **quadretti** (0,0 = angolo in alto a sinistra della mappa), indip
 - `toppa.da`: per le porte segrete, da dove copiare il muro (spostamento in quadretti).
 - `collegamenti[].mappa`: id di un'altra mappa della stessa avventura, oppure `null` se non ancora disponibile.
 
+## Testi dell'avventura (`descrizioni.json`, facoltativo)
+
+Accanto ad `aree.json` può esserci `descrizioni.json` con i testi del modulo, visibili **solo al master**:
+la descrizione compare in cima al pannello dell'area (pulsante 📖 nell'elenco) e l'introduzione del
+livello nella scheda "📖 Livello". Non va mai messo nel repository: i testi sono protetti da copyright.
+
+```json
+{
+  "intro": { "titolo": "Capitolo 1", "blocchi": ["…"] },
+  "stanze": {
+    "A1": { "titolo": "Entrata", "minaccia": "Bassa 1", "pagina": 24, "blocchi": [
+      { "tipo": "leggere", "testo": "Testo da leggere ai giocatori" },
+      { "tipo": "master", "testo": "Note per il master" },
+      { "tipo": "scheda", "nome": "MOSTRO", "grado": "Creatura 1", "testo": "Statistiche…" },
+      { "tipo": "riquadro", "titolo": "TESORO", "testo": "…" }
+    ] }
+  },
+  "alias": { "B8a": "B8" }
+}
+```
+
+Un'area senza voce propria usa quella dell'`alias` oppure quella del suo id senza la lettera finale
+(B9c → B9).
+
 ## Come si calcola il buio
 
 1. Si parte da tutto nero.

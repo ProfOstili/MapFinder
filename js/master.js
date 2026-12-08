@@ -2,7 +2,7 @@
 import './installa.js';
 
 import { CONFIG } from './config.js';
-import { caricaIndice, caricaDefinizione, trovaMappa, caricaImmagineMappa } from './dati.js';
+import { caricaIndice, caricaDefinizione, caricaDescrizioni, trovaMappa, caricaImmagineMappa } from './dati.js';
 import {
   supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
   cartellaBackupRicordata, scegliCartellaBackup, ricordaCartellaBackup, cercaCartellaDati,
@@ -44,7 +44,8 @@ const app = {
   vista: { s: 10, ox: 0, oy: 0 }, // vista del master: schermo = p * s + o (pixel CSS)
   salvataggio: null,
   editor: null,
-  scheda: 'aree',           // pannello laterale: 'aree' | 'diario'
+  descrizioni: null,        // testi dell'avventura della mappa attiva (descrizioni.json), se ci sono
+  scheda: 'aree',           // pannello laterale: 'aree' | 'diario' | 'livello'
   areaNote: null,           // id dell'area di cui il pannello mostra le note
   cartiglio: null,          // id dell'area le cui note sono mostrate sulla TV
   bozzaNota: { testo: '', autore: AUTORE_PREDEFINITO, data: '' },
@@ -391,7 +392,9 @@ function aggiornaPannello() {
   const scroll = p.scrollTop;
   p.replaceChildren();
   const schede = h('div', { className: 'schede' });
-  for (const [id, testo] of [['aree', 'Aree'], ['diario', `Diario (${assicuraDiario(app.stato).length})`]]) {
+  const elenco = [['aree', 'Aree'], ['diario', `Diario (${assicuraDiario(app.stato).length})`]];
+  if (app.descrizioni?.intro) elenco.push(['livello', '📖 Livello']);
+  for (const [id, testo] of elenco) {
     schede.append(h('button', {
       textContent: testo,
       className: app.scheda === id && !app.areaNote ? 'attivo' : '',
@@ -400,10 +403,56 @@ function aggiornaPannello() {
   }
   p.append(schede);
   const area = app.areaNote && app.def.aree.find((x) => x.id === app.areaNote);
+  // Con i testi dell'avventura il pannello si allarga per leggerli comodamente
+  p.classList.toggle('largo', !!((area && descrizioneArea(area)) || (!area && app.scheda === 'livello')));
   if (area) pannelloNote(p, area);
   else if (app.scheda === 'diario') pannelloDiario(p);
+  else if (app.scheda === 'livello' && app.descrizioni?.intro) pannelloLivello(p);
   else pannelloAree(p);
   p.scrollTop = scroll;
+}
+
+// ---------------------------------------------------------------- testi dell'avventura
+
+// Descrizione di un'area: per id, per alias (es. B8a -> B8) o togliendo la lettera finale.
+function descrizioneArea(a) {
+  const d = app.descrizioni?.stanze;
+  if (!d) return null;
+  return d[a.id] ?? d[app.descrizioni.alias?.[a.id]] ?? d[a.id.replace(/[a-z]$/, '')] ?? null;
+}
+
+// Nome nell'elenco del master: con il titolo della stanza se l'area non ne ha uno suo.
+// (Sulla TV resta nomeArea: i titoli del libro possono svelare troppo.)
+function nomeMaster(a) {
+  const d = descrizioneArea(a);
+  return d && a.nome === a.id ? `${a.id} · ${d.titolo}` : nomeArea(a);
+}
+
+function testoAvventura(s) {
+  const box = h('div', { className: 'avventura' });
+  for (const b of s.blocchi ?? []) {
+    if (b.tipo === 'leggere') box.append(h('div', { className: 'da-leggere', textContent: b.testo }));
+    else if (b.tipo === 'scheda') {
+      box.append(h('div', { className: 'scheda-stat' },
+        h('div', { className: 'testata' }, h('b', { textContent: b.nome }), b.grado ? h('span', { textContent: b.grado }) : null),
+        h('div', { className: 'corpo', textContent: b.testo })));
+    } else if (b.tipo === 'riquadro') {
+      box.append(h('div', { className: 'riquadro' }, h('b', { textContent: b.titolo }), h('div', { textContent: b.testo })));
+    } else box.append(h('p', { textContent: b.testo }));
+  }
+  return box;
+}
+
+function intestazioneAvventura(s, codice) {
+  return h('div', { className: 'titolo-avventura' },
+    h('span', { textContent: codice ? `${codice}. ${s.titolo}` : s.titolo }),
+    s.minaccia ? h('span', { className: 'minaccia', textContent: `Minaccia ${s.minaccia}` }) : null,
+    s.pagina ? h('span', { className: 'pagina', textContent: `pag. ${s.pagina}` }) : null);
+}
+
+function pannelloLivello(p) {
+  const s = app.descrizioni.intro;
+  p.append(h('div', { className: 'sezione' }, intestazioneAvventura(s), testoAvventura(s)));
 }
 
 function pannelloAree(p) {
@@ -430,7 +479,10 @@ function pannelloAree(p) {
       });
       const centra = h('button', { textContent: '⌖', title: 'Centra la TV su questa area',
         onclick: (e) => { e.stopPropagation(); centraTV(posizioneEtichetta(a)); } });
-      riga.append(h('span', { className: 'punto' }), h('span', { className: 'nome', textContent: nomeArea(a) }), diario, centra);
+      const leggi = descrizioneArea(a) ? h('button', { textContent: '📖', title: 'Leggi la descrizione',
+        onclick: (e) => { e.stopPropagation(); apriNote(a.id); } }) : null;
+      const nome = nomeMaster(a);
+      riga.append(...[h('span', { className: 'punto' }), h('span', { className: 'nome', textContent: nome, title: nome }), leggi, diario, centra].filter(Boolean));
       riga.onclick = () => alterna(a);
       sez.append(riga);
     }
@@ -483,10 +535,15 @@ function pannelloNote(p, a) {
   const rivelata = statoMappa().rivelate.includes(a.id);
   const note = noteArea(app.stato, app.def.id, a.id);
   const sez = h('div', { className: 'sezione diario' });
-  sez.append(
-    h('button', { className: 'indietro', textContent: '← Aree', onclick: () => { app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); } }),
-    h('h3', { textContent: `Diario · ${nomeArea(a)}` }),
-  );
+  sez.append(h('button', { className: 'indietro', textContent: '← Aree', onclick: () => { app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); } }));
+  const desc = descrizioneArea(a);
+  if (desc) {
+    const codice = app.descrizioni.stanze[a.id] ? a.id : Object.keys(app.descrizioni.stanze).find((k) => app.descrizioni.stanze[k] === desc);
+    sez.append(h('details', { className: 'descrizione', open: !app.descrizioneChiusa,
+      ontoggle: (e) => { app.descrizioneChiusa = !e.target.open; } },
+      h('summary', {}, intestazioneAvventura(desc, codice)), testoAvventura(desc)));
+  }
+  sez.append(h('h3', { textContent: `Diario · ${nomeArea(a)}` }));
 
   // Mostra sulla TV
   const sullaTV = app.cartiglio === a.id;
@@ -799,6 +856,7 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   } else {
     def = await caricaDefinizione(voce.cartella);
   }
+  const descrizioni = await caricaDescrizioni(voce.cartella);
   let immagine;
   try {
     immagine = await caricaImmagineMappa(voce.cartella, def);
@@ -810,6 +868,8 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   if (app.def?.id !== def.id) { app.cartiglio = null; app.areaNote = null; app.notaInModifica = null; }
   app.mappa = voce;
   app.def = def;
+  app.descrizioni = descrizioni;
+  if (app.scheda === 'livello' && !descrizioni?.intro) app.scheda = 'aree';
   assicuraDiario(app.stato);
   app.immagine = immagine;
   app.nebbia = creaTelaNebbia(def);

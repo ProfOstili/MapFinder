@@ -9,6 +9,12 @@ export function caricaIndice() { return leggiJSON('indice.json'); }
 
 export function caricaDefinizione(cartella) { return leggiJSON(`${cartella}aree.json`); }
 
+// Testi dell'avventura per il master (facoltativo): descrizioni.json accanto ad aree.json.
+// { "intro": { titolo, blocchi }, "stanze": { "A1": { titolo, minaccia, pagina, blocchi } }, "alias": { "B8a": "B8" } }
+export async function caricaDescrizioni(cartella) {
+  try { return await leggiJSON(`${cartella}descrizioni.json`); } catch { return null; }
+}
+
 export function immagineDaBlob(blob) {
   return new Promise((ok, ko) => {
     const url = URL.createObjectURL(blob);

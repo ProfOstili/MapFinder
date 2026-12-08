@@ -107,3 +107,24 @@ dialog a { color: var(--accento); }
 .scheda-benvenuto h1 { margin: 0 0 10px; color: var(--accento); font-size: 24px; }
 #dlgNuovaMappa { width: 480px; }
 #dlgNuovaMappa form { margin: 0; }
+
+/* Testi dell'avventura (descrizioni.json) */
+#pannello.largo { width: 400px; }
+.descrizione { margin-bottom: 12px; }
+.descrizione > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 6px; }
+.descrizione > summary::-webkit-details-marker { display: none; }
+.descrizione > summary::before { content: '▾'; color: var(--accento); margin-right: 4px; }
+.descrizione:not([open]) > summary::before { content: '▸'; }
+.descrizione > summary .titolo-avventura { flex: 1; }
+.titolo-avventura { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 2px 0 8px; }
+.titolo-avventura > span:first-child { font-weight: bold; color: var(--accento); font-size: 15px; }
+.titolo-avventura .minaccia { font-size: 11.5px; background: #5a2320; color: #f3d6d0; border-radius: 4px; padding: 1px 6px; }
+.titolo-avventura .pagina { font-size: 11.5px; color: var(--tenue); }
+.avventura { font-size: 13.5px; line-height: 1.45; }
+.avventura p { margin: 0 0 8px; }
+.avventura .da-leggere { background: #e9d8b0; color: #3b2a12; border-left: 4px solid #a87a2c; border-radius: 4px; padding: 6px 9px; margin: 0 0 8px; font-style: italic; }
+.avventura .scheda-stat { border: 1px solid #6b2a24; border-radius: 5px; margin: 0 0 8px; font-size: 12.5px; }
+.avventura .scheda-stat .testata { display: flex; justify-content: space-between; gap: 8px; background: #5a2320; color: #f6e7e2; padding: 3px 8px; }
+.avventura .scheda-stat .corpo { white-space: pre-line; padding: 5px 8px; }
+.avventura .riquadro { background: #262a31; border: 1px solid var(--bordo); border-radius: 5px; padding: 6px 9px; margin: 0 0 8px; font-size: 12.5px; }
+.avventura .riquadro b { display: block; color: var(--accento); margin-bottom: 3px; }
