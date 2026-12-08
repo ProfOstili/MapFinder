@@ -21,6 +21,13 @@ export async function caricaMostri(cartellaAvventura) {
   try { return await leggiJSON(`${cartellaAvventura}mostri.json`); } catch { return null; }
 }
 
+// Schede degli oggetti del tesoro (facoltativo): avventure/<avv>/oggetti.json.
+// { "oggetti": { id: { nome, grado, livello, tratti, fonte, prezzo?, varianti?, voci } }, "regole": { cdPerLivello, … } }
+// Le stanze in descrizioni.json elencano i loro oggetti: "oggetti": [{ testo, nome, rif, variante?, livello?, prezzo?, quantita? }].
+export async function caricaOggetti(cartellaAvventura) {
+  try { return await leggiJSON(`${cartellaAvventura}oggetti.json`); } catch { return null; }
+}
+
 export function immagineDaBlob(blob) {
   return new Promise((ok, ko) => {
     const url = URL.createObjectURL(blob);

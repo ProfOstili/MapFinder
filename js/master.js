@@ -2,7 +2,9 @@
 import './installa.js';
 
 import { CONFIG } from './config.js';
-import { caricaIndice, caricaDefinizione, caricaDescrizioni, caricaMostri, trovaMappa, caricaImmagineMappa } from './dati.js';
+import {
+  caricaIndice, caricaDefinizione, caricaDescrizioni, caricaMostri, caricaOggetti, trovaMappa, caricaImmagineMappa,
+} from './dati.js';
 import {
   supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
   cartellaBackupRicordata, scegliCartellaBackup, ricordaCartellaBackup, cercaCartellaDati,
@@ -21,6 +23,10 @@ import {
   assicuraDiario, noteArea, conteggiMappa, aggiungiNota, eliminaNota, ricordaAutore, rinominaAreaNelDiario,
   piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
 } from './diario.js';
+import { assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, formattaMo } from './bottino.js';
+import {
+  MESI, VELOCITA, assicuraTempo, momento, fasciaDi, fasciaSuccessiva, limitiFascia, testoData, testoOra, datiTV,
+} from './orologio.js';
 
 const $ = (id) => document.getElementById(id);
 const tela = $('tela');
@@ -47,7 +53,8 @@ const app = {
   descrizioni: null,        // testi dell'avventura della mappa attiva (descrizioni.json), se ci sono
   mostri: null,             // schede complete dei mostri dell'avventura (mostri.json), se ci sono
   mostriDa: null,           // cartella da cui sono state lette
-  scheda: 'aree',           // pannello laterale: 'aree' | 'diario' | 'livello'
+  oggetti: null,            // schede degli oggetti del tesoro (oggetti.json), se ci sono
+  scheda: 'aree',           // pannello laterale: 'aree' | 'diario' | 'livello' | 'bottino'
   areaNote: null,           // id dell'area di cui il pannello mostra le note
   cartiglio: null,          // id dell'area le cui note sono mostrate sulla TV
   bozzaNota: { testo: '', autore: AUTORE_PREDEFINITO, data: '' },
@@ -124,6 +131,7 @@ function inviaScena(istantaneo = false) {
     tipo: 'scena', def: app.def, cartella: app.mappa.cartella, statoMappa: statoMappa(),
     calibrazione: app.calibrazione, panoramica: app.panoramica, mostraCalibrazione: app.mostraCalibrazione, istantaneo,
     note: conteggiMappa(app.stato, app.def.id), cartiglio: datiCartiglio(), immagine: app.immagine?.blob ?? null,
+    tempo: datiTV(assicuraTempo(app.stato)),
   });
   if (istantaneo) { canale.postMessage(messaggio()); return; }
   if (invioPianificato) return;
@@ -396,20 +404,24 @@ function aggiornaPannello() {
   const schede = h('div', { className: 'schede' });
   const elenco = [['aree', 'Aree'], ['diario', `Diario (${assicuraDiario(app.stato).length})`]];
   if (app.descrizioni?.intro) elenco.push(['livello', '📖 Livello']);
+  const presi = assicuraBottino(app.stato).length;
+  if (app.oggetti || presi) elenco.push(['bottino', `💰 ${presi}`]);
   for (const [id, testo] of elenco) {
     schede.append(h('button', {
       textContent: testo,
       className: app.scheda === id && !app.areaNote ? 'attivo' : '',
+      title: id === 'bottino' ? 'Bottino del gruppo: chi porta cosa, oggetti da identificare e da trovare' : undefined,
       onclick: () => { app.scheda = id; app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); },
     }));
   }
   p.append(schede);
   const area = app.areaNote && app.def.aree.find((x) => x.id === app.areaNote);
   // Con i testi dell'avventura il pannello si allarga per leggerli comodamente
-  p.classList.toggle('largo', !!((area && descrizioneArea(area)) || (!area && app.scheda === 'livello')));
+  p.classList.toggle('largo', !!((area && descrizioneArea(area)) || (!area && ['livello', 'bottino'].includes(app.scheda))));
   if (area) pannelloNote(p, area);
   else if (app.scheda === 'diario') pannelloDiario(p);
   else if (app.scheda === 'livello' && app.descrizioni?.intro) pannelloLivello(p);
+  else if (app.scheda === 'bottino') pannelloBottino(p);
   else pannelloAree(p);
   p.scrollTop = scroll;
 }
@@ -430,10 +442,14 @@ function nomeMaster(a) {
   return d && a.nome === a.id ? `${a.id} · ${d.titolo}` : nomeArea(a);
 }
 
-function testoAvventura(s) {
+// Testo di una sezione (stanza o introduzione del livello) con mostri e oggetti cliccabili.
+// sezione: codice della sezione in descrizioni.json (per sapere da dove viene un oggetto preso).
+function testoAvventura(s, sezione = null) {
   const box = h('div', { className: 'avventura' });
-  const nomi = nomiMostri(s.blocchi ?? []);
-  const testo = (t) => collegaMostri(t, nomi);
+  const oggetti = vociOggetti(s, sezione);
+  const nomi = [...nomiMostri(s.blocchi ?? []).map(([n, b]) => [n, () => apriMostro(b), 'mostro', 'Statistiche complete']),
+    ...oggetti].sort((x, y) => y[0].length - x[0].length);
+  const testo = (t) => collega(t, nomi);
   for (const b of s.blocchi ?? []) {
     if (b.tipo === 'leggere') box.append(h('div', { className: 'da-leggere' }, testo(b.testo)));
     else if (b.tipo === 'scheda') {
@@ -444,7 +460,7 @@ function testoAvventura(s) {
             : h('b', { textContent: b.nome }),
           b.grado ? h('span', { textContent: b.grado }) : null,
           completa ? h('button', { className: 'apri-mostro', textContent: '📘', title: 'Statistiche complete dal manuale', onclick: () => apriMostro(b) }) : null),
-        h('div', { className: 'corpo', textContent: b.testo })));
+        h('div', { className: 'corpo' }, collega(b.testo, oggetti))));
     } else if (b.tipo === 'riquadro') {
       box.append(h('div', { className: 'riquadro' }, h('b', { textContent: b.titolo }), h('div', {}, testo(b.testo))));
     } else box.append(h('p', {}, testo(b.testo)));
@@ -475,26 +491,257 @@ function nomiMostri(blocchi) {
       if (n && !NOMI_TROPPO_COMUNI.has(n)) aggiungi(n, b);
     }
   }
-  return nomi.sort((x, y) => y[0].length - x[0].length);
+  return nomi;
 }
 
-// Testo con i nomi dei mostri cliccabili.
-function collegaMostri(testo, nomi) {
-  if (!nomi.length || !testo) return testo ?? '';
-  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, "['’]");
-  const re = new RegExp(`(?<![\\p{L}])(${nomi.map(([n]) => esc(n)).join('|')})(?![\\p{L}])`, 'giu');
+// Testo con dei nomi cliccabili. voci: [[nome in minuscolo, azione, classe del link, titolo]], i più lunghi prima.
+function collega(testo, voci) {
+  if (!voci.length || !testo) return testo ?? '';
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[’']/g, "['’]").replace(/\s+/g, '\\s+');
+  const re = new RegExp(`(?<![\\p{L}\\d+])(${voci.map(([n]) => esc(n)).join('|')})(?![\\p{L}\\d])`, 'giu');
+  const uguale = (s) => s.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ');
   const fr = document.createDocumentFragment();
   let da = 0;
   for (const m of testo.matchAll(re)) {
-    const trovato = m[0].toLowerCase().replace(/’/g, "'");
-    const voce = nomi.find(([n]) => n.replace(/’/g, "'") === trovato);
+    const voce = voci.find(([n]) => uguale(n) === uguale(m[0]));
     if (!voce) continue;
-    fr.append(testo.slice(da, m.index), h('a', { className: 'mostro', textContent: m[0], href: '#',
-      title: 'Statistiche complete', onclick: (e) => { e.preventDefault(); apriMostro(voce[1]); } }));
+    fr.append(testo.slice(da, m.index), h('a', { className: voce[2], textContent: m[0], href: '#',
+      title: voce[3], onclick: (e) => { e.preventDefault(); voce[1](); } }));
     da = m.index + m[0].length;
   }
   fr.append(testo.slice(da));
   return fr;
+}
+
+// ---------------------------------------------------------------- oggetti del tesoro (oggetti.json)
+
+// Link degli oggetti di una sezione: il testo esatto con cui la stanza li cita.
+function vociOggetti(s, sezione) {
+  if (!app.oggetti || !s.oggetti?.length) return [];
+  return s.oggetti.filter((o) => o.rif?.length).map((o) => [o.testo.toLowerCase(),
+    () => apriOggetto(o, sezione && sezione !== 'intro' ? { mappa: app.def.id, sezione } : null), 'oggetto',
+    'Scheda dell\'oggetto e prova per identificarlo']);
+}
+
+const maiuscola = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+
+// Prova di un tiro contro una CD con i quattro gradi di successo. esiti: testi "Successo …", "Fallimento …".
+function rigaTiro(cd, esiti, mancante) {
+  const esito = h('div', { className: 'esito' });
+  const tiro = h('input', { type: 'number', placeholder: 'tiro', title: 'Risultato della prova (dado + modificatore)' });
+  const naturale = h('select', { title: 'Risultato del dado' },
+    h('option', { value: '', textContent: 'dado normale' }), h('option', { value: '20', textContent: '20 naturale' }),
+    h('option', { value: '1', textContent: '1 naturale' }));
+  const nomi = ['Fallimento Critico', 'Fallimento', 'Successo', 'Successo Critico'];
+  const trova = (g) => (esiti ?? []).find((t) => t.startsWith(nomi[g] + ' ') && !t.startsWith(nomi[g] + ' Critico'));
+  const calcola = () => {
+    const n = Number(tiro.value);
+    if (tiro.value === '') { esito.replaceChildren(); return; }
+    let grado = n >= cd + 10 ? 3 : n >= cd ? 2 : n <= cd - 10 ? 0 : 1;
+    if (naturale.value === '20') grado = Math.min(3, grado + 1);
+    if (naturale.value === '1') grado = Math.max(0, grado - 1);
+    const regola = trova(grado);
+    esito.className = `esito esito-${grado}`;
+    esito.replaceChildren(h('b', { textContent: nomi[grado] }), ' ',
+      regola ? regola.slice(nomi[grado].length + 1) : mancante(grado, trova));
+  };
+  tiro.oninput = calcola;
+  naturale.onchange = calcola;
+  return [h('div', { className: 'riga-tiro' }, 'Il giocatore ha fatto ', tiro, naturale), esito];
+}
+
+const TRADIZIONI_INCANTESIMO = { arcan: 'Arcano', divin: 'Religione', occult: 'Occultismo', primev: 'Natura' };
+
+// Identificare Magia (pag. 238) o Identificare Alchimia (pag. 244): CD per livello + rarità.
+function provaIdentificare(o, schede, regole) {
+  const tratti = new Set(schede.flatMap((s) => s.tratti ?? []));
+  const alchemico = tratti.has('ALCHEMICO');
+  const incantesimi = schede.filter((s) => s.grado?.startsWith('Incantesimo') || s.grado === 'Trucchetto');
+  const magico = tratti.has('MAGICO') || incantesimi.length > 0 || [...tratti].some((t) => regole.tradizioni?.[t]);
+  const box = h('div', { className: 'ricordare' });
+  if (!alchemico && !magico) {
+    box.append(h('b', { textContent: 'Oggetto comune' }), h('div', { textContent: 'Non è magico né alchemico: non serve identificarlo.' }));
+    return box;
+  }
+  box.append(h('b', { textContent: alchemico ? 'Identificare Alchimia' : 'Identificare Magia' }));
+  const livello = o.livello ?? schede[0]?.livello ?? 0;
+  const rarita = Object.entries(regole.rarita ?? {}).find(([k]) => tratti.has(k));
+  const base = regole.cdPerLivello?.[String(livello)];
+  if (base == null) return box;
+  const cd = base + (rarita?.[1] ?? 0);
+  let abilita;
+  if (alchemico) abilita = ['Artigianato (servono gli attrezzi da alchimista)'];
+  else {
+    const daTratti = [...tratti].map((t) => regole.tradizioni?.[t]).filter(Boolean);
+    // pergamene e bacchette: le tradizioni dell'incantesimo
+    const daIncantesimi = incantesimi.flatMap((s) => {
+      const voce = s.voci?.find((v) => v[0]?.[0]?.startsWith('Tradizioni'));
+      return voce ? Object.entries(TRADIZIONI_INCANTESIMO).filter(([k]) => voce[1]?.[0]?.includes(k)).map(([, v]) => v) : [];
+    });
+    abilita = [...new Set([...daTratti, ...daIncantesimi])];
+    if (!abilita.length) abilita = [...new Set(Object.values(regole.tradizioni ?? {}))];
+  }
+  box.append(h('div', {}, h('span', { className: 'cd', textContent: `CD ${cd}` }),
+    ` oggetto di livello ${livello}${rarita ? ` (${rarita[0].toLowerCase()} +${rarita[1]})` : ''} · ${abilita.join(', ')}`));
+  box.append(...rigaTiro(cd, alchemico ? regole.esitiAlchimia : regole.esitiMagia, (g, trova) => {
+    if (g === 3) return trova(2)?.replace(/^Successo /, '') ?? '';
+    return '';
+  }));
+  box.append(h('p', { className: 'nota', textContent: alchemico
+    ? 'Richiede 10 minuti. Chi ha creato l\'oggetto o lo conosce bene lo riconosce senza prova.'
+    : 'Richiede 10 minuti e va prima notata la magia (es. individuazione del magico). Fallimento: niente nuovo tentativo per 1 giorno.' }));
+  if (regole.fonte) box.append(h('div', { className: 'fonte', textContent: regole.fonte }));
+  return box;
+}
+
+// Finestra con le schede dell'oggetto, il prezzo e la prova per identificarlo.
+// dove: { mappa, sezione } se l'oggetto si trova in una stanza (per segnare chi lo prende).
+function apriOggetto(o, dove = null) {
+  const dati = app.oggetti;
+  if (!dati) return;
+  const regole = dati.regole ?? {};
+  const schede = (o.rif ?? []).map((r) => dati.oggetti[r]).filter(Boolean);
+  if (!schede.length) return;
+  const corpo = $('corpoMostro');
+  const disegna = () => {
+    corpo.replaceChildren();
+    const livello = o.livello ?? schede[0].livello;
+    corpo.append(h('h2', {}, `${maiuscola(o.nome)} `, h('span', { className: 'grado-mostro', textContent: `Oggetto ${livello}` })));
+    const info = [o.quantita ? `quantità ${o.quantita}` : null, o.variante ? `tipo ${o.variante}` : null,
+      o.prezzo ? `prezzo ${o.prezzo}${o.quantita ? ' l\'uno' : ''}` : null].filter(Boolean);
+    if (schede.length > 1) info.push(`nel manuale: ${schede.map((s) => s.nome).join(' + ')}`);
+    if (info.length) corpo.append(h('p', { className: 'nota', textContent: maiuscola(info.join(' · ')) }));
+
+    const preso = dove && trovaPreso(app.stato, chiaveOggetto(dove.mappa, dove.sezione, o.nome));
+    if (dove) {
+      const riga = h('div', { className: 'riga-bottino' }, 'Preso da ', selettorePossessore(preso?.chi ?? '', (chi) => {
+        assegna(app.stato, { mappa: dove.mappa, sezione: dove.sezione, oggetto: o }, chi);
+        bottinoCambiato(); disegna();
+      }));
+      if (preso) {
+        riga.append(h('label', { className: 'spunta' }, h('input', { type: 'checkbox', checked: preso.identificato,
+          onchange: (e) => { preso.identificato = e.target.checked; bottinoCambiato(); } }), 'identificato'));
+      }
+      corpo.append(riga);
+    }
+    corpo.append(provaIdentificare(o, schede, regole));
+    for (const s of schede) {
+      const evidenzia = o.variante && s === schede[0] ? `Tipo ${o.variante};` : null;
+      corpo.append(h('div', { className: 'scheda-manuale scheda-oggetto' },
+        h('div', { className: 'testata' }, h('b', { textContent: s.nome.toUpperCase() }), h('span', { textContent: s.grado })),
+        s.tratti?.length ? h('div', { className: 'tratti' }, ...s.tratti.map((t) => h('span', { textContent: t }))) : null,
+        h('div', { className: 'corpo' }, ...righeStat(s.voci).map((el) => {
+          if (evidenzia && el.textContent.includes(evidenzia)) el.classList.add('evidenziata');
+          return el;
+        })),
+        h('div', { className: 'fonte', textContent: s.fonte })));
+    }
+  };
+  disegna();
+  const dlg = $('dlgMostro');
+  if (!dlg.open) dlg.showModal();
+  corpo.scrollTop = 0;
+}
+
+// Menu "chi l'ha preso": nessuno, i nomi già usati nel diario, un nome nuovo.
+function selettorePossessore(valore, onchange) {
+  const sel = h('select', { title: 'Chi ha preso l\'oggetto' }, h('option', { value: '', textContent: '— nella stanza —' }));
+  assicuraDiario(app.stato);
+  const nomi = [...app.stato.autori];
+  if (valore && !nomi.includes(valore)) nomi.push(valore);
+  for (const nome of nomi) sel.append(h('option', { value: nome, textContent: nome, selected: nome === valore }));
+  sel.append(h('option', { value: '__nuovo', textContent: 'Nuovo nome…' }));
+  sel.onchange = () => {
+    if (sel.value === '__nuovo') {
+      const nome = prompt('Nome del personaggio:')?.trim();
+      if (!nome) { sel.value = valore; return; }
+      ricordaAutore(app.stato, nome);
+      onchange(nome);
+      return;
+    }
+    onchange(sel.value);
+  };
+  return sel;
+}
+
+function bottinoCambiato() {
+  app.salvataggio.segnaModifica();
+  aggiornaPannello();
+}
+
+// Tesoro di una stanza, sotto la sua descrizione: chi ha preso cosa.
+function tesoroStanza(desc, sezione) {
+  const oggetti = (desc.oggetti ?? []).filter((o) => o.rif?.length && app.oggetti);
+  if (!oggetti.length) return null;
+  const box = h('div', { className: 'tesoro' }, h('h3', { textContent: `💰 Tesoro (${oggetti.length})` }));
+  for (const o of oggetti) {
+    const dove = { mappa: app.def.id, sezione };
+    const preso = trovaPreso(app.stato, chiaveOggetto(dove.mappa, sezione, o.nome));
+    box.append(h('div', { className: 'oggetto-tesoro' + (preso ? ' preso' : '') },
+      h('a', { href: '#', className: 'oggetto', textContent: maiuscola(o.nome) + (o.quantita ? ` (${o.quantita})` : ''),
+        title: 'Scheda dell\'oggetto e prova per identificarlo', onclick: (e) => { e.preventDefault(); apriOggetto(o, dove); } }),
+      h('span', { className: 'dettagli', textContent: [o.livello != null ? `liv. ${o.livello}` : null, o.prezzo].filter(Boolean).join(' · ') }),
+      selettorePossessore(preso?.chi ?? '', (chi) => { assegna(app.stato, { ...dove, oggetto: o }, chi); bottinoCambiato(); })));
+  }
+  return box;
+}
+
+// Scheda "💰": oggetti presi divisi per chi li porta, poi quelli ancora da trovare in questa mappa.
+function pannelloBottino(p) {
+  const bottino = assicuraBottino(app.stato);
+  const sez = h('div', { className: 'sezione bottino' }, h('h3', { textContent: 'Bottino del gruppo' }));
+  const nomiMappe = Object.fromEntries(app.avventura.mappe.map((m) => [m.id, m.nome]));
+  if (!bottino.length) sez.append(h('p', { className: 'nota', textContent: 'Nessun oggetto preso. Apri una stanza (📖) e scegli chi prende gli oggetti del suo tesoro.' }));
+  const perChi = new Map();
+  for (const b of bottino) perChi.set(b.chi, [...(perChi.get(b.chi) ?? []), b]);
+  for (const [chi, voci] of perChi) {
+    const totale = voci.reduce((t, b) => t + (valoreInMo(b.prezzo) ?? 0) * (b.quantita ?? 1), 0);
+    sez.append(h('div', { className: 'chi' }, h('b', { textContent: chi }),
+      totale ? h('span', { className: 'nota', textContent: `valore ${formattaMo(totale)}` }) : null));
+    for (const b of voci) {
+      const apri = (e) => { e.preventDefault(); apriOggetto(b, { mappa: b.mappa, sezione: b.area }); };
+      sez.append(h('div', { className: 'oggetto-tesoro' + (b.identificato ? ' identificato' : '') },
+        h('input', { type: 'checkbox', checked: b.identificato, title: 'Identificato',
+          onchange: (e) => { b.identificato = e.target.checked; bottinoCambiato(); } }),
+        h('a', { href: '#', className: 'oggetto', textContent: maiuscola(b.nome) + (b.quantita ? ` (${b.quantita})` : ''), onclick: apri }),
+        h('span', { className: 'dettagli', textContent: [b.livello != null ? `liv. ${b.livello}` : null, b.prezzo].filter(Boolean).join(' · ') }),
+        h('button', { className: 'luogo', textContent: b.area, title: `Trovato in ${b.area} (${nomiMappe[b.mappa] ?? b.mappa}): apri la stanza`,
+          onclick: () => vaiAllaSezione(b.mappa, b.area) }),
+        selettorePossessore(b.chi, (nuovo) => { assegna(app.stato, { mappa: b.mappa, sezione: b.area, oggetto: b }, nuovo); bottinoCambiato(); })));
+    }
+  }
+  const daNonIdentificare = bottino.filter((b) => !b.identificato).length;
+  if (bottino.length) sez.append(h('p', { className: 'nota', textContent: `${daNonIdentificare} oggett${daNonIdentificare === 1 ? 'o' : 'i'} ancora da identificare.` }));
+
+  // Ancora da trovare in questa mappa
+  const stanze = Object.entries(app.descrizioni?.stanze ?? {}).filter(([, s]) => s.oggetti?.length);
+  const mancanti = stanze.flatMap(([codice, s]) => s.oggetti.filter((o) => o.rif?.length
+    && !trovaPreso(app.stato, chiaveOggetto(app.def.id, codice, o.nome))).map((o) => [codice, o]));
+  if (app.oggetti && stanze.length) {
+    sez.append(h('h3', { textContent: `Da trovare in questa mappa (${mancanti.length})` }));
+    if (!mancanti.length) sez.append(h('p', { className: 'nota', textContent: 'Il gruppo ha preso tutto il tesoro di questa mappa.' }));
+    for (const [codice, o] of mancanti) {
+      sez.append(h('div', { className: 'oggetto-tesoro da-trovare' },
+        h('button', { className: 'luogo', textContent: codice, title: 'Apri la stanza', onclick: () => vaiAllaSezione(app.def.id, codice) }),
+        h('a', { href: '#', className: 'oggetto', textContent: maiuscola(o.nome) + (o.quantita ? ` (${o.quantita})` : ''),
+          onclick: (e) => { e.preventDefault(); apriOggetto(o, { mappa: app.def.id, sezione: codice }); } }),
+        h('span', { className: 'dettagli', textContent: [o.livello != null ? `liv. ${o.livello}` : null, o.prezzo].filter(Boolean).join(' · ') })));
+    }
+  }
+  p.append(sez);
+}
+
+// Apre l'area che usa il testo della sezione (anche su un'altra mappa).
+async function vaiAllaSezione(mappa, sezione) {
+  if (mappa !== app.def.id) {
+    if (!trovaMappa(app.indice, app.avventura.id, mappa)) { avviso('Mappa non trovata', true); return; }
+    await apriMappa(mappa);
+  }
+  const a = app.def.aree.find((x) => x.id === sezione)
+    ?? app.def.aree.find((x) => descrizioneArea(x) === app.descrizioni?.stanze?.[sezione]);
+  if (!a) { avviso(`Nessuna area ${sezione} su questa mappa`, true); return; }
+  apriNote(a.id);
+  centraVistaMaster(posizioneEtichetta(a));
 }
 
 function righeStat(voci) {
@@ -555,26 +802,7 @@ function ricordareConoscenze(scheda, voci, livello, regole) {
       ` livello ${livello}${rarita ? ` (${rarita[0].toLowerCase()} +${rarita[1]})` : ''}`
       + (abilita.length ? ` · ${abilita.join(', ')}` : '') + ' · oppure una Sapienza adatta'),
   );
-  const esito = h('div', { className: 'esito' });
-  const tiro = h('input', { type: 'number', placeholder: 'tiro', title: 'Risultato della prova (dado + modificatore)' });
-  const naturale = h('select', { title: 'Risultato del dado' },
-    h('option', { value: '', textContent: 'dado normale' }), h('option', { value: '20', textContent: '20 naturale' }),
-    h('option', { value: '1', textContent: '1 naturale' }));
-  const calcola = () => {
-    const n = Number(tiro.value);
-    if (tiro.value === '') { esito.replaceChildren(); return; }
-    let grado = n >= cd + 10 ? 3 : n >= cd ? 2 : n <= cd - 10 ? 0 : 1;
-    if (naturale.value === '20') grado = Math.min(3, grado + 1);
-    if (naturale.value === '1') grado = Math.max(0, grado - 1);
-    const nomi = ['Fallimento Critico', 'Fallimento', 'Successo', 'Successo Critico'];
-    const regola = (regole.esiti ?? []).find((t) => t.startsWith(nomi[grado] + ' ') && !t.startsWith(nomi[grado] + ' Critico'));
-    esito.className = `esito esito-${grado}`;
-    esito.replaceChildren(h('b', { textContent: nomi[grado] }), ' ',
-      regola ? regola.slice(nomi[grado].length + 1) : 'Non ricorda nulla di utile (nessuna informazione).');
-  };
-  tiro.oninput = calcola;
-  naturale.onchange = calcola;
-  box.append(h('div', { className: 'riga-tiro' }, 'Il giocatore ha fatto ', tiro, naturale), esito);
+  box.append(...rigaTiro(cd, regole.esiti, () => 'Non ricorda nulla di utile (nessuna informazione).'));
   if (regole.identificare) box.append(h('p', { className: 'nota', textContent: regole.identificare }));
   if (regole.fonteRicordare) box.append(h('div', { className: 'fonte', textContent: regole.fonteRicordare }));
   return box;
@@ -589,7 +817,7 @@ function intestazioneAvventura(s, codice) {
 
 function pannelloLivello(p) {
   const s = app.descrizioni.intro;
-  p.append(h('div', { className: 'sezione' }, intestazioneAvventura(s), testoAvventura(s)));
+  p.append(h('div', { className: 'sezione' }, intestazioneAvventura(s), testoAvventura(s, 'intro')));
 }
 
 function pannelloAree(p) {
@@ -678,7 +906,8 @@ function pannelloNote(p, a) {
     const codice = app.descrizioni.stanze[a.id] ? a.id : Object.keys(app.descrizioni.stanze).find((k) => app.descrizioni.stanze[k] === desc);
     sez.append(h('details', { className: 'descrizione', open: !app.descrizioneChiusa,
       ontoggle: (e) => { app.descrizioneChiusa = !e.target.open; } },
-      h('summary', {}, intestazioneAvventura(desc, codice)), testoAvventura(desc)));
+      h('summary', {}, intestazioneAvventura(desc, codice)), testoAvventura(desc, codice)));
+    sez.append(tesoroStanza(desc, codice) ?? '');
   }
   sez.append(h('h3', { textContent: `Diario · ${nomeArea(a)}` }));
 
@@ -948,6 +1177,7 @@ addEventListener('keydown', (e) => {
   if (e.key === '+' || e.key === '=') { impostaZoom(app.calibrazione.correzione * 1.1); return; }
   if (e.key === '-' || e.key === '_') { impostaZoom(app.calibrazione.correzione / 1.1); return; }
   if (e.key === '0') { impostaZoom(1); return; }
+  if (e.key === ' ' && app.stato && app.modo !== 'modifica') { e.preventDefault(); avviaTempo(!orologio.via); return; }
   const modi = { 1: 'rivela', 2: 'pennello-r', 3: 'pennello-c', 4: 'modifica' };
   if (modi[e.key]) { impostaModo(modi[e.key]); return; }
   const frecce = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -961,6 +1191,126 @@ addEventListener('keydown', (e) => {
     statoCambiato({ nebbia: false });
   }
 });
+
+// ---------------------------------------------------------------- orologio di gioco (orologio.js)
+
+const orologio = { via: false, ultimo: 0, ultimoSalvataggio: 0, inviatoTV: null };
+const tempo = () => assicuraTempo(app.stato);
+
+function aggiornaOrologio() {
+  if (!app.stato || !app.salvataggio) return;
+  const t = tempo();
+  const m = momento(t);
+  const f = fasciaDi(m.minutiGiorno);
+  $('orologio').hidden = false;
+  $('tempoVia').textContent = orologio.via ? '⏸' : '▶';
+  $('tempoVia').classList.toggle('attivo', orologio.via);
+  $('tempoTesto').textContent = `${f.icona} ${testoData(m)} · ${testoOra(m)} · ${f.nome} · Giorno ${m.giornoCampagna}`;
+  if (document.activeElement !== $('tempoCursore')) $('tempoCursore').value = m.minutiGiorno;
+  $('tempoVelocita').value = String(t.velocita);
+  inviaTempo();
+}
+
+// Alla TV va solo ciò che cambia quello che vede (fascia, data, buio), non ogni minuto.
+function inviaTempo() {
+  const d = datiTV(tempo());
+  const chiave = JSON.stringify(d);
+  if (chiave === orologio.inviatoTV) return;
+  orologio.inviatoTV = chiave;
+  canale.postMessage({ tipo: 'tempo', tempo: d });
+}
+
+function tempoCambiato({ salva = true } = {}) {
+  if (salva) { app.salvataggio.segnaModifica(); orologio.ultimoSalvataggio = Date.now(); }
+  aggiornaOrologio();
+}
+
+function impostaMinuti(minuti) {
+  tempo().minuti = Math.max(0, minuti);
+  orologio.ultimo = performance.now();
+  tempoCambiato();
+}
+
+function avviaTempo(via) {
+  orologio.via = via;
+  orologio.ultimo = performance.now();
+  tempoCambiato();
+}
+
+// Un tic al secondo: il tempo avanza secondo la velocità; a fine fascia si ferma e chiede.
+function ticOrologio() {
+  if (!orologio.via || !app.stato) return;
+  const ora = performance.now();
+  const t = tempo();
+  const passati = ((ora - orologio.ultimo) / 60000) * t.velocita;
+  orologio.ultimo = ora;
+  const { fine } = limitiFascia(t.minuti);
+  if (t.minuti + passati >= fine - 1) {
+    t.minuti = fine - 1;
+    orologio.via = false;
+    tempoCambiato();
+    chiediFascia();
+    return;
+  }
+  t.minuti += passati;
+  tempoCambiato({ salva: Date.now() - orologio.ultimoSalvataggio > 10000 });
+}
+setInterval(ticOrologio, 1000);
+
+function chiediFascia() {
+  const t = tempo();
+  const { inizio, fine } = limitiFascia(t.minuti);
+  const attuale = fasciaDi(momento(t).minutiGiorno);
+  const prossima = fasciaSuccessiva(attuale);
+  $('fasciaTitolo').textContent = `${prossima.icona} Sta per arrivare: ${prossima.nome}`;
+  $('fasciaTesto').textContent = `${attuale.nome} è finita (sono le ${testoOra(momento(t))}). `
+    + `Il tempo è fermo: passi a ${prossima.nome.toLowerCase()} o ricominci il conteggio di ${attuale.nome.toLowerCase()}?`;
+  $('fasciaPassa').textContent = `${prossima.icona} Passa a: ${prossima.nome}`;
+  $('fasciaRicomincia').textContent = `↺ Ricomincia: ${attuale.nome}`;
+  $('fasciaPassa').onclick = () => { $('dlgFascia').close(); t.minuti = fine; avviaTempo(true); };
+  $('fasciaRicomincia').onclick = () => { $('dlgFascia').close(); t.minuti = inizio; avviaTempo(true); };
+  $('fasciaFermo').onclick = () => $('dlgFascia').close();
+  if (!$('dlgFascia').open) $('dlgFascia').showModal();
+}
+
+$('tempoVia').onclick = () => avviaTempo(!orologio.via);
+for (const v of VELOCITA) $('tempoVelocita').append(h('option', { value: String(v), textContent: `${v}′ al minuto` }));
+$('tempoVelocita').onchange = (e) => { tempo().velocita = Number(e.target.value); tempoCambiato(); };
+$('tempoCursore').oninput = (e) => {
+  const t = tempo();
+  impostaMinuti(Math.floor(t.minuti / 1440) * 1440 + Number(e.target.value));
+};
+$('tempoCursore').onchange = () => $('tempoCursore').blur();
+for (const b of document.querySelectorAll('[data-salto]')) {
+  b.onclick = () => {
+    const t = tempo();
+    const s = b.dataset.salto;
+    if (s === 'riposo') impostaMinuti(t.minuti + 8 * 60);
+    else if (s === 'giorno') impostaMinuti((Math.floor(t.minuti / 1440) + 1) * 1440 + 5 * 60);
+    else impostaMinuti(t.minuti + Number(s));
+  };
+}
+
+// Opzioni nel menu: data d'inizio della campagna e TV.
+function compilaOpzioniTempo() {
+  if (!app.stato) return;
+  const t = tempo();
+  const [a, m, g] = t.dataIniziale.split('-').map(Number);
+  const mese = $('tempoMeseIniz');
+  if (!mese.options.length) MESI.forEach((n, i) => mese.append(h('option', { value: String(i + 1), textContent: n })));
+  $('tempoGiornoIniz').value = g; mese.value = String(m); $('tempoAnnoIniz').value = a;
+  $('tempoTV').checked = t.mostraSuTV;
+}
+function cambiaDataIniziale() {
+  const g = Number($('tempoGiornoIniz').value), m = Number($('tempoMeseIniz').value), a = Number($('tempoAnnoIniz').value);
+  const prova = new Date(Date.UTC(2000, m - 1, g));
+  prova.setUTCFullYear(a - 2700);
+  if (!g || !a || prova.getUTCMonth() !== m - 1) { avviso('Data non valida', true); compilaOpzioniTempo(); return; }
+  tempo().dataIniziale = `${String(a).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
+  tempoCambiato();
+}
+for (const id of ['tempoGiornoIniz', 'tempoMeseIniz', 'tempoAnnoIniz']) $(id).onchange = cambiaDataIniziale;
+$('tempoTV').onchange = (e) => { tempo().mostraSuTV = e.target.checked; tempoCambiato(); };
 
 // ---------------------------------------------------------------- mappe
 
@@ -997,6 +1347,7 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   const cartellaAvventura = voce.cartella.replace(/[^/]+\/?$/, '');
   if (app.mostriDa !== cartellaAvventura) {
     app.mostri = await caricaMostri(cartellaAvventura);
+    app.oggetti = await caricaOggetti(cartellaAvventura);
     app.mostriDa = cartellaAvventura;
   }
   let immagine;
@@ -1026,6 +1377,7 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   inviaScena(true);
   aggiornaPannello();
   aggiornaPulsantiMappe();
+  aggiornaOrologio();
   if (cambiata && segna) app.salvataggio.segnaModifica();
 }
 
@@ -1213,7 +1565,7 @@ $('copiaImmagine').onclick = async () => {
   }
 };
 
-$('apriMenu').onclick = () => $('dlgMenu').showModal();
+$('apriMenu').onclick = () => { compilaOpzioniTempo(); $('dlgMenu').showModal(); };
 $('mnuCalibrazione').onclick = () => { $('dlgMenu').close(); apriCalibrazione(); };
 async function cambiaCartella() {
   $('dlgMenu').close();

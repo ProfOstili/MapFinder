@@ -97,6 +97,42 @@ mai nel repository (testi dei manuali):
 testo diventano cliccabili e aprono le statistiche complete, la CD per Ricordare Conoscenze (livello,
 rarità, abilità per tratto) con l'esito del tiro e gli adattamenti élite/debole.
 
+### Oggetti del tesoro (`avventure/<avventura>/oggetti.json`, facoltativo)
+
+Ogni sezione di `descrizioni.json` (anche `intro`) può elencare gli oggetti che contiene:
+
+```json
+"oggetti": [
+  { "testo": "falcioni +1", "nome": "falcione +1", "rif": ["mdg-falcione", "mdg-potenziamento-dell-arma"],
+    "livello": 2 },
+  { "testo": "ampolle d’acido moderate", "nome": "ampolla d’acido moderata", "rif": ["mdg-ampolla-d-acido"],
+    "variante": "moderato", "livello": 3, "prezzo": "10 mo", "quantita": 2 }
+]
+```
+
+`testo` è come la stanza cita l'oggetto (diventa un link), `rif` le schede da mostrare (oggetto, rune,
+materiale, incantesimo di bacchette e pergamene), `variante` il "Tipo" evidenziato nella scheda. Le schede
+stanno in `oggetti.json`, anche questo mai nel repository:
+
+```json
+{
+  "oggetti": {
+    "mdg-ampolla-d-acido": { "nome": "Ampolla d’acido", "grado": "Oggetto 1", "livello": 1,
+      "tratti": ["ALCHEMICO", "BOMBA"], "fonte": "…, pag. 545", "prezzo": "3 mo",
+      "varianti": { "moderato": { "livello": 3, "prezzo": "10 mo" } }, "voci": [ [["Uso ", "b"], ["…", ""]] ] }
+  },
+  "regole": {
+    "cdPerLivello": { "1": 15 }, "rarita": { "NON COMUNE": 2 }, "tradizioni": { "ARCANO": "Arcano" },
+    "esitiMagia": ["Successo …"], "esitiAlchimia": ["Successo …"], "fonte": "…"
+  }
+}
+```
+
+Nel pannello dell'area il riquadro "💰 Tesoro" elenca gli oggetti della stanza con chi li ha presi; la
+finestra dell'oggetto mostra le schede e la CD per Identificare Magia (abilità dalla tradizione, o
+dall'incantesimo per bacchette e pergamene) o Identificare Alchimia, con l'esito del tiro. La scheda "💰"
+del pannello raccoglie il bottino per personaggio e gli oggetti ancora da trovare nella mappa.
+
 ## Come si calcola il buio
 
 1. Si parte da tutto nero.
@@ -123,8 +159,22 @@ rarità, abilità per tratto) con l'esito del tiro e gli adattamenti élite/debo
     { "id": "nm3x1abcd", "mappa": "livello1", "area": "A2", "testo": "…",
       "autore": "Gruppo", "data": "2026-12-06", "creato": "2026-12-06T19:05:00.000Z" }
   ],
-  "autori": ["Gruppo", "Nome PG"]
+  "autori": ["Gruppo", "Nome PG"],
+  "bottino": [
+    { "chiave": "livello6/F24/kukri del salasso", "mappa": "livello6", "area": "F24", "nome": "kukri del salasso",
+      "rif": ["mdg-kukri-del-salasso"], "livello": 6, "prezzo": "240 mo", "chi": "Gruppo",
+      "identificato": false, "preso": "2026-12-08" }
+  ],
+  "tempo": { "dataIniziale": "4721-04-01", "minuti": 1965.5, "velocita": 5, "mostraSuTV": true }
 }
 ```
 
-`diario` e `autori` sono facoltativi: gli stati salvati prima del diario restano validi.
+`diario`, `autori` e `bottino` sono facoltativi: gli stati salvati prima restano validi. Nel `bottino`
+`area` è la sezione dei testi (E23 anche per le aree E23a…E23e) e i nomi di `chi` sono quelli di `autori`.
+
+`tempo` è l'orologio di gioco (facoltativo): `minuti` di gioco trascorsi dalla mezzanotte di `dataIniziale`
+(anno nel Calendario di Absalom), `velocita` in minuti di gioco per minuto reale. Mesi e giorni della
+settimana sono quelli di Golarion (Manuale di gioco, pag. 419); durata dei mesi e giorno della settimana
+seguono il calendario terrestre con l'anno + 2700. Fasce: alba 5–7, mattina 7–12, pomeriggio 12–18,
+sera 18–21, notte 21–5. La TV riceve solo fascia, data breve, giorno della campagna e buio (messaggio
+`tempo` e campo `tempo` della scena) e vela le aree `esterno` meno le stanze.

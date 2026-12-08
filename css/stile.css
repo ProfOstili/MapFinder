@@ -159,3 +159,36 @@ dialog a { color: var(--accento); }
 #dlgMostro .scheda-manuale .corpo { padding: 5px 9px; }
 #dlgMostro .scheda-manuale .voce { margin: 0 0 3px; padding-left: 10px; text-indent: -10px; }
 #dlgMostro .scheda-manuale .fonte { padding: 0 9px 5px; }
+
+/* Oggetti del tesoro: link nei testi, tesoro della stanza, scheda Bottino (oggetti.json) */
+.avventura a.oggetto, .tesoro a.oggetto, .bottino a.oggetto { color: inherit; text-decoration: underline dotted var(--accento); text-underline-offset: 2px; cursor: pointer; }
+.avventura a.oggetto:hover, .tesoro a.oggetto:hover, .bottino a.oggetto:hover { color: var(--accento); }
+.tesoro { border: 1px solid #6b5420; background: #2a2417; border-radius: 5px; padding: 6px 8px; margin: 8px 0; }
+.tesoro h3 { margin-top: 0 !important; color: var(--accento) !important; }
+.oggetto-tesoro { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; }
+.oggetto-tesoro a.oggetto { flex: 1; min-width: 0; }
+.oggetto-tesoro .dettagli { font-size: 11.5px; color: var(--tenue); white-space: nowrap; }
+.oggetto-tesoro select { font-size: 11.5px; padding: 1px 4px; max-width: 110px; }
+.oggetto-tesoro.preso a.oggetto { text-decoration: line-through; color: var(--tenue); }
+.oggetto-tesoro button.luogo { padding: 0 5px; font-size: 11px; }
+.oggetto-tesoro.identificato a.oggetto { color: var(--verde); }
+.bottino .chi { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 2px; border-bottom: 1px solid var(--bordo); color: var(--accento); }
+.bottino .da-trovare a.oggetto { color: var(--tenue); }
+#dlgMostro .riga-bottino { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+#dlgMostro .riga-bottino .spunta { margin: 0; }
+#dlgMostro .scheda-oggetto { border-color: #6b5420; }
+#dlgMostro .scheda-oggetto .testata, #dlgMostro .scheda-oggetto .tratti span { background: #5c4718; }
+#dlgMostro .voce.evidenziata { background: #3a3220; outline: 1px solid #6b5420; border-radius: 3px; }
+
+/* Orologio di gioco (orologio.js) */
+#orologio { gap: 6px; }
+#orologio #tempoTesto { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accento); }
+#orologio #tempoCursore { width: 130px; }
+#orologio button[data-salto] { padding: 4px 7px; font-size: 12.5px; }
+#orologio #tempoVelocita { font-size: 12.5px; padding: 4px 6px; }
+#tempoVia { min-width: 34px; }
+.opzioni-tempo { border: 1px solid var(--bordo); border-radius: 8px; margin-top: 12px; padding: 6px 10px; }
+.opzioni-tempo .riga { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.opzioni-tempo input[type=number] { width: 70px; }
+#dlgFascia .riga { display: flex; flex-wrap: wrap; gap: 8px; }
+#orologio[hidden] { display: none; }

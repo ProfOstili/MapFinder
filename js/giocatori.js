@@ -4,9 +4,9 @@ import './installa.js';
 
 import { CONFIG } from './config.js';
 import { immagineDaBlob } from './dati.js';
-import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato } from './nebbia.js';
+import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato, PX_PER_QUADRETTO_NEBBIA } from './nebbia.js';
 import { pxPerQuadretto } from './calibrazione.js';
-import { centroide } from './geometria.js';
+import { centroide, tracciaPoligono } from './geometria.js';
 
 const tela = document.getElementById('tela');
 const ctx = tela.getContext('2d');
@@ -25,6 +25,8 @@ let inizioDissolvenza = 0;
 let vistaAttuale = null, vistaPartenza = null, vistaArrivo = null, inizioMovimento = 0;
 let richiestaDisegno = false;
 let chiaveCartiglio = null, inizioCartiglio = 0;
+let tempo = null;         // fascia del giorno e buio dal master (orologio di gioco)
+let telaBuio = null;      // aree all'aperto della mappa, da velare di notte
 
 function dimensioni() {
   const dpr = window.devicePixelRatio || 1;
@@ -94,6 +96,11 @@ function disegna(ora) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(immagine, 0, 0, colonne, righe);
   disegnaToppe(ctx, scena.def, scena.statoMappa, immagine);
+  if (tempo?.mostra && tempo.buio > 0 && telaBuio) {
+    ctx.globalAlpha = tempo.buio;
+    ctx.drawImage(telaBuio, 0, 0, colonne, righe);
+    ctx.globalAlpha = 1;
+  }
   ctx.drawImage(nebbia, 0, 0, colonne, righe);
   const td = (ora - inizioDissolvenza) / DURATA_DISSOLVENZA;
   if (nebbiaVecchia && td < 1) {
@@ -103,6 +110,7 @@ function disegna(ora) {
   }
   disegnaLuoghi(v, w, h);
   disegnaIconeNote(v, w, h);
+  if (tempo?.mostra) disegnaFascia(w, h);
   const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
   if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
 
@@ -285,6 +293,49 @@ function disegnaCartiglio(w, h, t) {
   ctx.restore();
 }
 
+// Aree all'aperto (tipo "esterno") senza le stanze e le porte segrete: è la parte che si scurisce.
+function creaTelaBuio(def) {
+  const esterni = def.aree.filter((a) => a.tipo === 'esterno');
+  if (!esterni.length) return null;
+  const c = creaTelaNebbia(def);
+  const g = c.getContext('2d');
+  const S = PX_PER_QUADRETTO_NEBBIA;
+  g.setTransform(S, 0, 0, S, 0, 0);
+  g.fillStyle = '#060a24';
+  for (const a of esterni) { tracciaPoligono(g, a.poligono); g.fill(); }
+  g.globalCompositeOperation = 'destination-out';
+  for (const a of def.aree.filter((x) => x.tipo === 'stanza' || x.tipo === 'segreto')) { tracciaPoligono(g, a.poligono); g.fill(); }
+  return c;
+}
+
+// Riquadro in alto a sinistra: "🌇 Sera · 3 Gozran · Giorno 3".
+function disegnaFascia(w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  const fs = Math.max(15 * dpr, Math.min(h / 40, 26 * dpr));
+  const testo = `${tempo.icona} ${tempo.fascia}`;
+  const sotto = `${tempo.data} · Giorno ${tempo.giorno}`;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+  const l1 = ctx.measureText(testo).width;
+  ctx.font = `italic ${fs * 0.72}px Georgia, 'Times New Roman', serif`;
+  const l2 = ctx.measureText(sotto).width;
+  const pad = fs * 0.6, larg = Math.max(l1, l2) + pad * 2, alt = fs * 2.3 + pad;
+  const x0 = fs * 0.8, y0 = fs * 0.8;
+  ctx.fillStyle = 'rgba(20,16,10,.72)';
+  ctx.strokeStyle = 'rgba(217,164,65,.8)';
+  ctx.lineWidth = Math.max(1.5, fs * 0.08);
+  ctx.beginPath(); ctx.roundRect(x0, y0, larg, alt, fs * 0.35); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#f3e3bf';
+  ctx.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+  ctx.fillText(testo, x0 + pad, y0 + pad * 0.8);
+  ctx.fillStyle = '#d8c08e';
+  ctx.font = `italic ${fs * 0.72}px Georgia, 'Times New Roman', serif`;
+  ctx.fillText(sotto, x0 + pad, y0 + pad * 0.8 + fs * 1.3);
+  ctx.restore();
+}
+
 function disegnaQuadratoProva(w, h) {
   const lato = 5 * pxPerQuadretto(scena.calibrazione, schermoFisico());
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -318,6 +369,8 @@ async function ricevi(s) {
   const cambioMappa = !scena || scena.def.id !== s.def.id || scena.cartella !== s.cartella;
   const url = s.cartella + s.def.immagine;
   scena = s;
+  if (s.tempo) tempo = s.tempo;
+  if (cambioMappa) telaBuio = creaTelaBuio(s.def);
   attesa.style.display = 'none';
   const chiave = s.cartiglio ? JSON.stringify(s.cartiglio) : null;
   if (chiave !== chiaveCartiglio) {
@@ -370,6 +423,7 @@ async function ricevi(s) {
 canale.onmessage = (e) => {
   const m = e.data;
   if (m?.tipo === 'scena') ricevi(m);
+  if (m?.tipo === 'tempo') { tempo = m.tempo; pianifica(); }
   if (m?.tipo === 'chi-ce') inviaDimensioni();
 };
 

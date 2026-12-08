@@ -33,6 +33,16 @@
     <button id="apriGiocatori" title="Apre la finestra da trascinare sulla TV">Finestra giocatori</button>
     <span id="statoGiocatori" class="spia" title="Stato della finestra giocatori"></span>
   </div>
+  <div class="gruppo" id="orologio" hidden>
+    <button id="tempoVia" class="interruttore" title="Avvia o ferma il tempo (barra spaziatrice)">▶</button>
+    <span id="tempoTesto" title="Data e ora nel mondo di gioco"></span>
+    <input id="tempoCursore" type="range" min="0" max="1439" step="1" title="Ora del giorno: trascina per spostarla">
+    <select id="tempoVelocita" title="Minuti di gioco per ogni minuto reale"></select>
+    <button data-salto="10" title="Avanti di 10 minuti">+10′</button>
+    <button data-salto="60" title="Avanti di un'ora">+1h</button>
+    <button data-salto="riposo" title="Riposo di 8 ore">Riposo 8h</button>
+    <button data-salto="giorno" title="Giorno dopo, all'alba (5:00)">Giorno dopo</button>
+  </div>
   <div class="gruppo" id="salvataggio">
     <div id="timer"><span id="testoSalvataggio">…</span><div id="barraTimer"><div></div></div></div>
     <span id="pulsantiMappe"></span>
@@ -123,8 +133,27 @@
     <button id="mnuImporta">Importa stato (file)…</button>
     <button id="mnuReset" class="pericolo">Reset di questa mappa…</button>
   </div>
+  <fieldset class="opzioni-tempo">
+    <legend>Orologio di gioco</legend>
+    <div class="riga">Data d'inizio della campagna
+      <input id="tempoGiornoIniz" type="number" min="1" max="31">
+      <select id="tempoMeseIniz"></select>
+      <input id="tempoAnnoIniz" type="number" min="1" max="9999"> CA</div>
+    <label class="spunta"><input id="tempoTV" type="checkbox"> Mostra fascia del giorno e buio sulla TV</label>
+    <p class="nota">Calendario di Golarion (Manuale di gioco, pag. 419). Cambiare la data d'inizio sposta tutte le date.</p>
+  </fieldset>
   <input id="fileImporta" type="file" accept="application/json,.json" hidden>
   <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="dlgFascia">
+  <h2 id="fasciaTitolo"></h2>
+  <p id="fasciaTesto"></p>
+  <div class="riga">
+    <button id="fasciaPassa" class="primario"></button>
+    <button id="fasciaRicomincia"></button>
+    <button id="fasciaFermo">Resta fermo</button>
+  </div>
 </dialog>
 
 <dialog id="dlgMostro">
