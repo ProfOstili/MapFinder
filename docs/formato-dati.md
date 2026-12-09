@@ -199,7 +199,7 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
 `autori` è anche l'elenco dei personaggi del gruppo, gestito da ☰ → Personaggi del gruppo (`js/gruppo.js`):
 rinominare un personaggio aggiorna `diario[].autore`, `bottino[].chi` e `negozio.ordini[].chi`.
 Le voci del bottino comprate al negozio hanno `chiave` `acquisto/<id>`, `origine: "acquisto"`, `catalogo`
-(id in `negozi.json`) e `quantita`.
+(id in `negozi.json`) e `quantita`. Quelle aggiunte a mano hanno `chiave` `manuale/…` e `origine: "manuale"`.
 
 `negozio` (facoltativo): `settimana` è il numero della settimana di gioco (Lunadì–Soledì) della merce in
 `merce`; la merce si rifà quando l'orologio entra in una settimana successiva o con "Nuova merce".

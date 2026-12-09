@@ -206,6 +206,14 @@ dialog a { color: var(--accento); }
 #negElenco td.num { text-align: right; white-space: nowrap; }
 #negElenco tr.arrivato td { color: var(--verde); }
 #dlgConfermaNegozio { width: 420px; }
+#dlgConfermaNegozio.largo { width: 560px; }
+#dlgConfermaNegozio .lista-aggiungi { max-height: 280px; overflow: auto; margin: 6px 0; }
+#dlgConfermaNegozio .lista-aggiungi .voce { display: flex; justify-content: space-between; gap: 10px; padding: 4px 6px; cursor: pointer; border-radius: 4px; }
+#dlgConfermaNegozio .lista-aggiungi .voce:hover { background: var(--bordo); }
+#dlgConfermaNegozio .lista-aggiungi .voce.scelto { background: #4a3a1a; outline: 1px solid var(--accento); }
+.bottino h3 { display: flex; justify-content: space-between; align-items: center; }
+.bottino .aggiungi-oggetto { font-size: 12px; padding: 2px 8px; }
+.bottino .vendi { padding: 1px 5px; }
 /* Pergamena d'arrivo degli ordini, ancorata al negozio sulla mappa di Otari */
 #pergamene { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .pergamena { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; width: 250px;

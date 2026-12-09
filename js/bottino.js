@@ -47,3 +47,35 @@ export function valoreInMo(prezzo) {
 export function formattaMo(v) {
   return `${v.toLocaleString('it-IT', { maximumFractionDigits: 2 })} mo`;
 }
+
+// Vendita (Manuale di gioco pag. 512): gli oggetti a metà del Prezzo; opere d'arte, gemme e materie
+// prime a Prezzo intero. Si riconoscono dal nome, purché non siano oggetti di livello (es. "gemma della
+// paura" è magica); il master può sempre cambiare la percentuale.
+const PREZZO_PIENO = /gemm|oggett\w* d.arte|opera d.arte|materi\w* prim|lingott|\bperl[ae]\b|gioiell|pietra preziosa/i;
+export function percentualeVendita(voce) {
+  return PREZZO_PIENO.test(voce.nome ?? '') && !(voce.livello >= 1) ? 100 : 50;
+}
+
+// Toglie dal bottino fino a `quanti` pezzi della voce; restituisce quanti ne ha tolti davvero.
+export function vendi(stato, chiave, quanti) {
+  const bottino = assicuraBottino(stato);
+  const voce = bottino.find((b) => b.chiave === chiave);
+  if (!voce) return 0;
+  const presenti = voce.quantita ?? 1;
+  const tolti = Math.max(0, Math.min(presenti, Math.floor(quanti)));
+  if (tolti >= presenti) stato.bottino = bottino.filter((b) => b !== voce);
+  else voce.quantita = presenti - tolti;
+  return tolti;
+}
+
+// Oggetto aggiunto a mano dal master (dal catalogo dei negozi, dal tesoro dell'avventura o libero).
+export function aggiungiManuale(stato, oggetto, quantita, chi, mappa) {
+  const voce = {
+    chiave: `manuale/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    origine: 'manuale', mappa, area: '', nome: oggetto.nome, rif: oggetto.rif ?? [], chi, identificato: true, preso: oggi(),
+  };
+  for (const k of ['variante', 'livello', 'prezzo', 'catalogo']) if (oggetto[k] != null) voce[k] = oggetto[k];
+  if (quantita > 1) voce.quantita = quantita;
+  assicuraBottino(stato).push(voce);
+  return voce;
+}

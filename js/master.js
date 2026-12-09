@@ -24,7 +24,9 @@ import {
   piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
 } from './diario.js';
 import { personaggi, usiPersonaggio, aggiungiPersonaggio, rinominaPersonaggio, togliPersonaggio } from './gruppo.js';
-import { assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, formattaMo } from './bottino.js';
+import {
+  assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, formattaMo, percentualeVendita, vendi, aggiungiManuale,
+} from './bottino.js';
 import {
   MESI, VELOCITA, assicuraTempo, momento, fasciaDi, fasciaSuccessiva, limitiFascia, testoData, testoOra, datiTV,
 } from './orologio.js';
@@ -696,7 +698,8 @@ function tesoroStanza(desc, sezione) {
 // Scheda "💰": oggetti presi divisi per chi li porta, poi quelli ancora da trovare in questa mappa.
 function pannelloBottino(p) {
   const bottino = assicuraBottino(app.stato);
-  const sez = h('div', { className: 'sezione bottino' }, h('h3', { textContent: 'Bottino del gruppo' }));
+  const sez = h('div', { className: 'sezione bottino' }, h('h3', { textContent: 'Bottino del gruppo' },
+    h('button', { className: 'aggiungi-oggetto', textContent: '＋ Aggiungi', title: 'Aggiungi a mano un oggetto al bottino, cercandolo nel catalogo', onclick: apriAggiungiOggetto })));
   const nomiMappe = Object.fromEntries(app.avventura.mappe.map((m) => [m.id, m.nome]));
   if (!bottino.length) sez.append(h('p', { className: 'nota', textContent: 'Nessun oggetto preso. Apri una stanza (📖) e scegli chi prende gli oggetti del suo tesoro.' }));
   const perChi = new Map();
@@ -706,15 +709,15 @@ function pannelloBottino(p) {
     sez.append(h('div', { className: 'chi' }, h('b', { textContent: chi }),
       totale ? h('span', { className: 'nota', textContent: `valore ${formattaMo(totale)}` }) : null));
     for (const b of voci) {
-      const apri = (e) => { e.preventDefault(); if (b.catalogo) apriSchedaCatalogo(app.negozi?.oggetti.find((o) => o.id === b.catalogo) ?? b); else apriOggetto(b, { mappa: b.mappa, sezione: b.area }); };
-      const comprato = b.origine === 'acquisto';
+      const apri = (e) => { e.preventDefault(); if (b.catalogo) apriSchedaCatalogo(app.negozi?.oggetti.find((o) => o.id === b.catalogo) ?? b); else apriOggetto(b, b.origine ? null : { mappa: b.mappa, sezione: b.area }); };
+      const comprato = b.origine === 'acquisto' || b.origine === 'manuale';
       sez.append(h('div', { className: 'oggetto-tesoro' + (b.identificato ? ' identificato' : '') },
         h('input', { type: 'checkbox', checked: b.identificato, title: 'Identificato',
           onchange: (e) => { b.identificato = e.target.checked; bottinoCambiato(); } }),
         h('a', { href: '#', className: 'oggetto', textContent: maiuscola(b.nome) + (comprato && b.variante ? ` ${b.variante}` : '') + (b.quantita ? ` (${b.quantita})` : ''), onclick: apri }),
         h('span', { className: 'dettagli', textContent: [b.livello != null ? `liv. ${b.livello}` : null, b.prezzo].filter(Boolean).join(' · ') }),
         comprato
-          ? h('span', { className: 'luogo', textContent: '🛒', title: `Comprato a Otari (${b.area})` })
+          ? h('span', { className: 'luogo', textContent: b.origine === 'manuale' ? '✍' : '🛒', title: b.origine === 'manuale' ? 'Aggiunto a mano' : `Comprato a Otari (${b.area})` })
           : h('button', { className: 'luogo', textContent: b.area, title: `Trovato in ${b.area} (${nomiMappe[b.mappa] ?? b.mappa}): apri la stanza`,
             onclick: () => vaiAllaSezione(b.mappa, b.area) }),
         selettorePossessore(b.chi, (nuovo) => {
@@ -723,7 +726,8 @@ function pannelloBottino(p) {
           if (!confirm(`Togliere ${maiuscola(b.nome)} dal bottino di ${b.chi}?`)) { aggiornaPannello(); return; }
           app.stato.bottino = assicuraBottino(app.stato).filter((x) => x.chiave !== b.chiave);
           bottinoCambiato();
-        }, { acquisto: comprato })));
+        }, { acquisto: comprato }),
+        h('button', { className: 'vendi', textContent: '💰', title: 'Vendi (metà del prezzo, o prezzo intero per gemme e opere d\'arte)', onclick: () => confermaVendita(b) })));
     }
   }
   const daNonIdentificare = bottino.filter((b) => !b.identificato).length;
@@ -798,6 +802,7 @@ function apriMostro(scheda) {
       h('div', { className: 'corpo' }, ...righeStat(v.voci)),
       h('div', { className: 'fonte', textContent: v.fonte })));
   }
+  if (mostraInPagina(corpo, `${scheda.nome} — ${grado}`)) return;
   const dlg = $('dlgMostro');
   if (!dlg.open) dlg.showModal();
   corpo.scrollTop = 0;
@@ -2381,3 +2386,101 @@ $('limiteOrdini').onchange = (e) => {
   assicuraNegozio(app.stato).limiteOrdini = v;
   app.salvataggio.segnaModifica();
 };
+
+// ---------------------------------------------------------------- bottino: vendere e aggiungere a mano
+
+function confermaVendita(b) {
+  const max = b.quantita ?? 1;
+  const quanti = h('input', { type: 'number', min: 1, max, value: max });
+  const prezzo = h('input', { type: 'number', min: 0, step: '0.01', value: valoreInMo(b.prezzo) ?? '' });
+  const perc = h('input', { type: 'number', min: 0, max: 200, step: 5, value: percentualeVendita(b) });
+  const tot = h('div', { className: 'grande' });
+  const ricavo = () => Math.round((Number(prezzo.value) || 0) * (Number(quanti.value) || 0) * (Number(perc.value) || 0)) / 100;
+  const aggiorna = () => { tot.textContent = `Ricavo: ${formattaMo(ricavo())}`; };
+  for (const x of [quanti, prezzo, perc]) x.oninput = aggiorna;
+  aggiorna();
+  conferma(`Vendere ${maiuscola(b.nome)}${b.variante && b.origine ? ` ${b.variante}` : ''}?`, [
+    h('div', { className: 'nota', textContent: 'Regola: metà del Prezzo; gemme, opere d\'arte e materie prime a Prezzo intero (Manuale di gioco pag. 512). Dopo la contrattazione cambia la percentuale.' }),
+    max > 1 ? h('label', { className: 'riga' }, `Quanti? (ne ha ${max}) `, quanti) : null,
+    h('label', { className: 'riga' }, 'Prezzo pieno di un pezzo (mo) ', prezzo),
+    h('label', { className: 'riga' }, 'Percentuale del prezzo ', perc, ' %'),
+    tot,
+  ].filter(Boolean), 'Vendi', () => {
+    const q = Math.floor(Number(quanti.value));
+    if (!(q >= 1 && q <= max)) { avviso(`Scegli da 1 a ${max} pezzi`, true); return false; }
+    if (!(Number(prezzo.value) > 0)) { avviso('Scrivi il prezzo pieno dell\'oggetto', true); return false; }
+    const incasso = ricavo();
+    vendi(app.stato, b.chiave, q);
+    bottinoCambiato();
+    avviso(`Aggiungi ${formattaMo(incasso)} sulla scheda di ${b.chi}`, false, 10000);
+    return true;
+  });
+}
+
+// Elenco in cui cercare: catalogo dei negozi e tesoro dell'avventura.
+function oggettiCercabili() {
+  const nelCatalogo = new Set((app.negozi?.oggetti ?? []).map((o) => o.nome.toLowerCase()));
+  return [
+    ...(app.negozi?.oggetti ?? []).map((o) => ({ testo: nomeOggetto(o), dettagli: `liv. ${o.livello} · ${o.prezzo}`,
+      voce: { nome: o.nome, variante: o.variante, livello: o.livello, prezzo: o.prezzo, catalogo: o.id } })),
+    ...Object.entries(app.oggetti?.oggetti ?? {}).filter(([, o]) => !nelCatalogo.has(o.nome.toLowerCase())).map(([id, o]) => ({ testo: maiuscola(o.nome),
+      dettagli: [o.livello != null ? `liv. ${o.livello}` : null, o.prezzo, 'avventura'].filter(Boolean).join(' · '),
+      voce: { nome: o.nome, livello: o.livello, prezzo: o.prezzo, rif: [id] } })),
+  ];
+}
+
+function apriAggiungiOggetto() {
+  const tutti = oggettiCercabili();
+  let scelto = null;
+  const cerca = h('input', { type: 'text', placeholder: 'Cerca nel catalogo… (o scrivi il nome di un oggetto libero)' });
+  const elenco = h('div', { className: 'lista-aggiungi' });
+  const prezzoLibero = h('input', { type: 'text', placeholder: 'es. 12 mo' });
+  const libero = h('label', { className: 'riga', hidden: true }, 'Prezzo (facoltativo) ', prezzoLibero);
+  const quanti = h('input', { type: 'number', min: 1, max: 999, value: 1 });
+  const chi = selettoreCompratore();
+  const disegnaElenco = () => {
+    const q = cerca.value.trim().toLowerCase();
+    const trovati = q ? tutti.filter((x) => x.testo.toLowerCase().includes(q)).slice(0, 40) : [];
+    elenco.replaceChildren(...trovati.map((x) => h('div', { className: 'voce' + (scelto === x ? ' scelto' : ''),
+      onclick: () => { scelto = x; disegnaElenco(); } }, h('span', { textContent: x.testo }), h('span', { className: 'nota', textContent: x.dettagli }))));
+    if (q && !trovati.length) elenco.append(h('p', { className: 'nota', textContent: `Niente nel catalogo: si aggiunge "${cerca.value.trim()}" come oggetto libero.` }));
+    libero.hidden = !q || !!scelto;
+  };
+  cerca.oninput = () => { scelto = null; disegnaElenco(); };
+  conferma('Aggiungere un oggetto al bottino', [cerca, elenco, libero,
+    h('label', { className: 'riga' }, 'Quanti? ', quanti), h('label', { className: 'riga' }, 'Chi lo prende? ', chi.el)], 'Aggiungi', () => {
+    const nome = cerca.value.trim();
+    if (!scelto && !nome) { avviso('Cerca un oggetto o scrivine il nome', true); return false; }
+    const q = Math.floor(Number(quanti.value));
+    if (!(q >= 1)) { avviso('Scegli quanti pezzi', true); return false; }
+    const voce = scelto ? scelto.voce : { nome, prezzo: prezzoLibero.value.trim() || undefined };
+    aggiungiManuale(app.stato, voce, q, chi.valore(), app.def?.id ?? '');
+    bottinoCambiato();
+    avviso(`${scelto ? scelto.testo : nome} aggiunto al bottino di ${chi.valore()}`);
+    return true;
+  });
+  $('dlgConfermaNegozio').classList.add('largo');
+  $('dlgConfermaNegozio').addEventListener('close', () => $('dlgConfermaNegozio').classList.remove('largo'), { once: true });
+  cerca.focus();
+}
+
+// Le schede complete dei mostri si leggono meglio in una finestra a parte (riusata a ogni clic).
+let finestraSchede = null;
+function mostraInPagina(corpo, titolo) {
+  if (!finestraSchede || finestraSchede.closed) finestraSchede = window.open('', 'mapfinder-schede', 'width=820,height=960');
+  const w = finestraSchede;
+  if (!w) return false;   // finestre bloccate: si usa la finestra interna
+  if (!w.document.getElementById('dlgMostro')) {
+    const css = document.querySelector('link[rel=stylesheet]').href;
+    w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Scheda</title><link rel="stylesheet" href="${css}">
+<style>html,body{height:auto;overflow:auto;display:block}body{padding:18px 24px}#dlgMostro{width:auto;max-width:860px;max-height:none;margin:0 auto;font-size:15px;line-height:1.5;border:0;position:static;display:block}</style>
+</head><body><div id="dlgMostro"></div></body></html>`);
+    w.document.close();
+  }
+  const box = w.document.getElementById('dlgMostro');
+  box.replaceChildren(...[...corpo.childNodes].map((n) => w.document.adoptNode(n)));
+  w.document.title = titolo;
+  w.scrollTo(0, 0);
+  w.focus();
+  return true;
+}
