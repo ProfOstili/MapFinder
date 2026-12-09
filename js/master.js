@@ -278,7 +278,7 @@ function disegna() {
       if (n) {
         ctx.font = `bold ${10 * px}px system-ui, sans-serif`;
         ctx.fillStyle = 'rgba(233,216,176,.95)';
-        const t = `📜${n}`; const nw = ctx.measureText(t).width + 6 * px;
+        const t = `✒️${n}`; const nw = ctx.measureText(t).width + 6 * px;
         ctx.beginPath(); ctx.roundRect(x + 13 * px, y - 8 * px, nw, 16 * px, 4 * px); ctx.fill();
         ctx.fillStyle = '#3b2a12'; ctx.fillText(t, x + 13 * px + nw / 2, y + 0.5 * px);
       }
@@ -297,7 +297,7 @@ function disegna() {
     const n = note[a.id];
     if (n) {
       const nx = x + tw / 2 + 2 * px, ny = y - fs * 0.75;
-      const t = `📜${n}`;
+      const t = `✒️${n}`;
       ctx.font = `bold ${10 * px}px system-ui, sans-serif`;
       const nw = ctx.measureText(t).width + 6 * px;
       ctx.fillStyle = app.cartiglio === a.id ? 'rgba(217,164,65,.95)' : 'rgba(233,216,176,.92)';
@@ -853,7 +853,7 @@ function pannelloAree(p) {
       const n = note[a.id] ?? 0;
       const diario = h('button', {
         className: 'bottone-note' + (n ? ' con-note' : ''),
-        textContent: n ? `📜 ${n}` : '📜',
+        textContent: n ? `✒️ ${n}` : '✒️',
         title: n ? `Diario: ${n} not${n === 1 ? 'a' : 'e'}` : 'Scrivi nel diario',
         onclick: (e) => { e.stopPropagation(); apriNote(a.id); },
       });
@@ -958,7 +958,22 @@ function pannelloNote(p, a) {
     ));
   }
   if (!app.notaInModifica) sez.append(moduloNota(a, null));
+  sez.append(noteGM(a));
   p.append(sez);
+}
+
+// Note private del GM sull'area: non vanno nel diario né sulla TV. stato.noteGM["<mappa>/<area>"] = testo.
+function noteGM(a) {
+  const chiave = `${app.def.id}/${a.id}`;
+  const testo = h('textarea', { rows: 6, className: 'note-gm', placeholder: 'Appunti solo per te: cosa preparare, cosa è successo, cosa ricordare…',
+    value: app.stato.noteGM?.[chiave] ?? '' });
+  testo.oninput = () => {
+    app.stato.noteGM ??= {};
+    if (testo.value.trim()) app.stato.noteGM[chiave] = testo.value; else delete app.stato.noteGM[chiave];
+    app.salvataggio.segnaModifica();
+  };
+  testo.onblur = () => { if (aggiornaPannello.rimandato) setTimeout(aggiornaPannello); };
+  return h('div', { className: 'modulo-nota note-gm-box' }, h('h3', { textContent: '🔒 Note del GM' }), testo);
 }
 
 // Modulo per scrivere una nuova nota (nota = null) o modificarne una esistente.
@@ -1001,7 +1016,7 @@ function pannelloDiario(p) {
   const note = [...assicuraDiario(app.stato)].sort(piuRecentiPrima);
   const sez = h('div', { className: 'sezione diario' }, h('h3', { textContent: 'Diario di viaggio' }));
   if (!note.length) {
-    sez.append(h('p', { className: 'nota', textContent: 'Il diario è vuoto. Apri un\'area (pulsante 📜 nella scheda Aree) per scrivere la prima nota.' }));
+    sez.append(h('p', { className: 'nota', textContent: 'Il diario è vuoto. Apri un\'area (pulsante ✒️ nella scheda Aree) per scrivere la prima nota.' }));
   }
   const nomiMappe = Object.fromEntries(app.avventura.mappe.map((m) => [m.id, m.nome]));
   let giorno = null;

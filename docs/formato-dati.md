@@ -183,6 +183,7 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
       "rif": ["mdg-kukri-del-salasso"], "livello": 6, "prezzo": "240 mo", "chi": "Gruppo",
       "identificato": false, "preso": "2026-12-08" }
   ],
+  "noteGM": { "livello1/A18": "Appunti del GM su quest'area" },
   "tempo": { "dataIniziale": "4721-04-01", "minuti": 1965.5, "velocita": 5, "mostraSuTV": true },
   "negozio": {
     "settimana": 2779, "limiteOrdini": 10,
