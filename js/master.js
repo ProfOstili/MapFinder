@@ -220,6 +220,7 @@ let cursore = null; // ultima posizione del mouse sulla mappa
 
 function disegna() {
   disegnoPianificato = false;
+  posizionaPergamene();
   const dpr = window.devicePixelRatio || 1;
   const r = tela.getBoundingClientRect();
   const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
@@ -1441,6 +1442,7 @@ function popolaPulsantiMappe() {
 function aggiornaPulsantiMappe() {
   for (const b of $('pulsantiMappe').children) b.classList.toggle('attivo', b.dataset.mappa === app.def?.id);
   aggiornaPulsanteNegozio();
+  aggiornaPergamene();
 }
 
 function vaiACollegamento(c) {
@@ -2088,10 +2090,12 @@ function controllaNegozio() {
   for (const o of ordiniDaAvvisare(app.stato, tempo().minuti)) {
     o.avvisato = true;
     cambiato = true;
-    avviso(`📦 È arrivato ${nomeOggetto(o)} per ${o.chi} alla ${nomeNegozio(o.negozio)}`, false, 12000);
+    // Su Otari lo annuncia la pergamena sul negozio; altrove basta un avviso.
+    if (!inOtari()) avviso(`📦 È arrivato ${nomeOggetto(o)} per ${o.chi} alla ${nomeNegozio(o.negozio)}`, false, 12000);
   }
   if (cambiato) app.salvataggio.segnaModifica();
   aggiornaPulsanteNegozio();
+  aggiornaPergamene();
 }
 
 function aggiornaPulsanteNegozio() {
@@ -2099,6 +2103,52 @@ function aggiornaPulsanteNegozio() {
   b.hidden = !inOtari();
   const arrivati = app.stato && app.negozi ? assicuraNegozio(app.stato).ordini.filter((o) => o.avvisato && !o.consegnato).length : 0;
   b.textContent = arrivati ? `🛒 Negozio · 📦 ${arrivati}` : '🛒 Negozio';
+}
+
+// ---- pergamene d'arrivo sulla mappa di Otari: una per negozio, finché il master non consegna o chiude
+const pergamene = new Map();   // area -> elemento
+
+function aggiornaPergamene() {
+  const box = $('pergamene');
+  const ordini = inOtari() ? assicuraNegozio(app.stato).ordini.filter((o) => o.avvisato && !o.consegnato && !o.pergamenaChiusa) : [];
+  const perArea = new Map();
+  for (const o of ordini) perArea.set(o.area, [...(perArea.get(o.area) ?? []), o]);
+  for (const [area, el] of pergamene) if (!perArea.has(area)) { el.remove(); pergamene.delete(area); }
+  for (const [area, lista] of perArea) {
+    const chiave = lista.map((o) => o.id).join();
+    let el = pergamene.get(area);
+    if (el?.dataset.chiave === chiave) continue;
+    el?.remove();
+    el = h('div', { className: 'pergamena' }, h('div', { className: 'foglio' },
+      h('h4', { textContent: `📦 ${nomeNegozio(lista[0].negozio)}` }),
+      ...lista.map((o) => h('p', {}, 'È arrivato ', h('b', { textContent: nomeOggetto(o) }), ` per ${o.chi}.`)),
+      h('div', { className: 'azioni' },
+        h('button', { textContent: 'Consegna', title: 'Mette gli oggetti nel bottino di chi li ha ordinati', onclick: () => {
+          for (const o of lista) consegna(app.stato, app.negozi, o.id);
+          negozioCambiato(); aggiornaPergamene();
+          avviso(`Consegnato: ${lista.map(nomeOggetto).join(', ')}. È nel bottino`);
+        } }),
+        h('button', { className: 'chiudi', textContent: 'Chiudi ✕', title: "Nasconde la pergamena: l'ordine resta da consegnare nel negozio", onclick: () => {
+          for (const o of lista) o.pergamenaChiusa = true;
+          app.salvataggio.segnaModifica(); aggiornaPergamene();
+        } }))),
+      h('div', { className: 'punta' }));
+    el.dataset.chiave = chiave;
+    box.append(el);
+    pergamene.set(area, el);
+  }
+  posizionaPergamene();
+}
+
+function posizionaPergamene() {
+  for (const [area, el] of pergamene) {
+    const a = app.def?.aree.find((x) => x.id === area);
+    el.hidden = !a;
+    if (!a) continue;
+    const [x, y] = posizioneEtichetta(a);
+    el.style.left = `${x * app.vista.s + app.vista.ox}px`;
+    el.style.top = `${y * app.vista.s + app.vista.oy - 10}px`;
+  }
 }
 
 const nomeNegozio = (id) => app.negozi?.negozi.find((x) => x.id === id)?.nome ?? id;
@@ -2203,6 +2253,7 @@ function tabellaOrdini(n) {
 function negozioCambiato() {
   app.salvataggio.segnaModifica();
   aggiornaPulsanteNegozio();
+  aggiornaPergamene();
   aggiornaPannello();
   if ($('dlgNegozio').open) disegnaNegozio();
 }

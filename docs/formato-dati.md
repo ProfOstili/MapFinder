@@ -204,7 +204,7 @@ Le voci del bottino comprate al negozio hanno `chiave` `acquisto/<id>`, `origine
 `negozio` (facoltativo): `settimana` è il numero della settimana di gioco (Lunadì–Soledì) della merce in
 `merce`; la merce si rifà quando l'orologio entra in una settimana successiva o con "Nuova merce".
 `ordini[].ordinatoA`/`arrivoA` sono minuti di gioco come `tempo.minuti`; `avvisato` evita di ripetere
-l'avviso d'arrivo.
+l'avviso d'arrivo; `pergamenaChiusa` (facoltativo) nasconde la pergamena d'arrivo sulla mappa di Otari.
 
 `tempo` è l'orologio di gioco (facoltativo): `minuti` di gioco trascorsi dalla mezzanotte di `dataIniziale`
 (anno nel Calendario di Absalom), `velocita` in minuti di gioco per minuto reale. Mesi e giorni della

@@ -206,6 +206,22 @@ dialog a { color: var(--accento); }
 #negElenco td.num { text-align: right; white-space: nowrap; }
 #negElenco tr.arrivato td { color: var(--verde); }
 #dlgConfermaNegozio { width: 420px; }
+/* Pergamena d'arrivo degli ordini, ancorata al negozio sulla mappa di Otari */
+#pergamene { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.pergamena { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; width: 250px;
+  color: #3b2a14; font-family: Georgia, 'Times New Roman', serif; filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)); }
+.pergamena::before, .pergamena::after { content: ''; display: block; height: 14px; margin: 0 -8px; border-radius: 7px;
+  background: linear-gradient(#a8743a, #e2c08a 45%, #8a5a26); }
+.pergamena .foglio { background: linear-gradient(90deg, #e9d3a3, #f6e7c4 20%, #f6e7c4 80%, #e9d3a3); padding: 8px 14px 10px;
+  transform-origin: top; animation: srotola .7s ease-out both; overflow: hidden; }
+.pergamena h4 { margin: 0 0 4px; font-size: 15px; text-align: center; border-bottom: 1px solid #b89a63; padding-bottom: 3px; }
+.pergamena p { margin: 4px 0; font-size: 13.5px; line-height: 1.3; }
+.pergamena .azioni { display: flex; justify-content: space-between; gap: 6px; margin-top: 6px; }
+.pergamena button { font-size: 12px; padding: 3px 8px; background: #6b4a1f; color: #f6e7c4; border: 0; border-radius: 4px; cursor: pointer; }
+.pergamena button.chiudi { background: transparent; color: #6b4a1f; }
+.pergamena .punta { position: absolute; left: 50%; bottom: -9px; width: 0; height: 0; transform: translateX(-50%);
+  border: 9px solid transparent; border-top-color: #8a5a26; border-bottom: 0; }
+@keyframes srotola { from { max-height: 0; opacity: .3; } to { max-height: 400px; opacity: 1; } }
 #dlgConfermaNegozio .colonna { margin: 8px 0 12px; }
 #dlgConfermaNegozio .grande { font-size: 16px; color: var(--accento); }
 #listaGruppo { margin: 10px 0; }
