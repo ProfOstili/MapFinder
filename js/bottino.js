@@ -37,9 +37,10 @@ export function assegna(stato, { mappa, sezione, oggetto }, chi) {
 
 // "1.500 mo" -> 1500, "3 ma" -> 0.3, "5 mr" -> 0.05 (monete d'oro); null se non si legge.
 export function valoreInMo(prezzo) {
-  const m = /([\d.]+)\s*m([oar])/.exec(prezzo ?? '');
+  // Formato italiano: punto per le migliaia, virgola per i decimali ("1.358,02 mo").
+  const m = /([\d.,]+)\s*m([oar])/.exec(prezzo ?? '');
   if (!m) return null;
-  const n = Number(m[1].replace(/\./g, ''));
+  const n = Number(m[1].replace(/\./g, '').replace(',', '.'));
   return n * { o: 1, a: 0.1, r: 0.01 }[m[2]];
 }
 

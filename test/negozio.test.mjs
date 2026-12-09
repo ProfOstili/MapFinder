@@ -151,4 +151,13 @@ assert.equal(testoPrezzo(1100), '11 mo');
   assert.ok(!s.negozio.ordini.some((x) => x.id === o2.id));
 }
 
+// Prezzi con decimali (ordini +10%) letti dal totale del bottino
+{
+  const { valoreInMo } = await import('../js/bottino.js');
+  assert.ok(Math.abs(valoreInMo(testoPrezzo(prezzoOrdineMr(440))) - 4.84) < 1e-9);
+  assert.equal(valoreInMo('1.358,02 mo'), 1358.02);
+  assert.equal(valoreInMo('1.000 mo'), 1000);
+  assert.equal(valoreInMo('5 ma'), 0.5);
+}
+
 console.log('test negozio: tutto ok');

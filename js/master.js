@@ -2323,6 +2323,7 @@ $('negNuovaMerce').onclick = () => {
   negozioCambiato();
 };
 $('dlgNegozio').addEventListener('close', inviaNegozio);
+inviaNegozio();   // se il master si ricarica, la TV non deve restare sul negozio
 $('limiteOrdini').onchange = (e) => {
   const v = Math.round(Number(e.target.value));
   if (!(v >= 1 && v <= 20)) { avviso('Il livello massimo va da 1 a 20', true); e.target.value = assicuraNegozio(app.stato).limiteOrdini; return; }
