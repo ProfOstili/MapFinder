@@ -125,6 +125,22 @@ dialog a { color: var(--accento); }
 .avventura { font-size: 13.5px; line-height: 1.45; }
 .avventura p { margin: 0 0 8px; }
 .avventura .da-leggere { background: #e9d8b0; color: #3b2a12; border-left: 4px solid #a87a2c; border-radius: 4px; padding: 6px 9px; margin: 0 0 8px; font-style: italic; }
+/* Schede dell'avventura (mostri, PNG, pericoli) impaginate come nei manuali */
+.scheda-pf { margin: 0 0 12px; font-size: 13px; line-height: 1.4; }
+.scheda-pf .testata { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: bold; font-size: 15px;
+  text-transform: uppercase; letter-spacing: .02em; border-bottom: 2px solid var(--testo); padding: 2px 0; }
+.scheda-pf .testata span { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.scheda-pf button.nome-scheda { all: unset; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.scheda-pf button.apri-mostro { padding: 0 5px; font-size: 13px; text-transform: none; }
+.scheda-pf .tratti { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 3px; }
+.scheda-pf .tratti span { font-size: 10.5px; font-weight: bold; padding: 1px 6px; background: #5d0000; color: #fff; border: 1px solid #d8c483; }
+.scheda-pf .tratti .t-non-comune { background: #98513d; } .scheda-pf .tratti .t-rara { background: #002664; }
+.scheda-pf .tratti .t-unica { background: #54166e; } .scheda-pf .tratti .t-allineamento { background: #576293; }
+.scheda-pf .tratti .t-taglia { background: #3a7a58; }
+.scheda-pf .voce { padding-left: 14px; text-indent: -14px; margin: 1px 0; }
+.scheda-pf .esito-riga { padding-left: 30px; text-indent: -14px; margin: 1px 0; }
+.scheda-pf hr { border: 0; border-top: 1px solid var(--tenue); margin: 4px 0; }
+#dlgMostro h3.titoletto { margin: 14px 0 4px; font-size: 12px; color: var(--tenue); text-transform: uppercase; letter-spacing: .06em; }
 .avventura .scheda-stat { border: 1px solid #6b2a24; border-radius: 5px; margin: 0 0 8px; font-size: 12.5px; }
 .avventura .scheda-stat .testata { display: flex; justify-content: space-between; gap: 8px; background: #5a2320; color: #f6e7e2; padding: 3px 8px; }
 .avventura .scheda-stat .corpo { white-space: pre-line; padding: 5px 8px; }

@@ -23,6 +23,7 @@ import {
   assicuraDiario, noteArea, conteggiMappa, aggiungiNota, eliminaNota, ricordaAutore, rinominaAreaNelDiario,
   piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
 } from './diario.js';
+import { righeStat as righeScheda, dividiNome } from './schede.js';
 import { personaggi, usiPersonaggio, aggiungiPersonaggio, rinominaPersonaggio, togliPersonaggio } from './gruppo.js';
 import {
   assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, formattaMo, percentualeVendita, vendi, aggiungiManuale,
@@ -461,16 +462,7 @@ function testoAvventura(s, sezione = null) {
   const testo = (t) => collega(t, nomi);
   for (const b of s.blocchi ?? []) {
     if (b.tipo === 'leggere') box.append(h('div', { className: 'da-leggere' }, testo(b.testo)));
-    else if (b.tipo === 'scheda') {
-      const completa = b.rif?.some((r) => app.mostri?.mostri?.[r]);
-      box.append(h('div', { className: 'scheda-stat' },
-        h('div', { className: 'testata' },
-          completa ? h('button', { className: 'nome-mostro', textContent: b.nome, title: 'Statistiche complete dal manuale', onclick: () => apriMostro(b) })
-            : h('b', { textContent: b.nome }),
-          b.grado ? h('span', { textContent: b.grado }) : null,
-          completa ? h('button', { className: 'apri-mostro', textContent: '📘', title: 'Statistiche complete dal manuale', onclick: () => apriMostro(b) }) : null),
-        h('div', { className: 'corpo' }, collega(b.testo, oggetti))));
-    } else if (b.tipo === 'riquadro') {
+    else if (b.tipo === 'scheda') box.append(schedaAvventura(b, oggetti, () => apriSchedaStat(b))); else if (b.tipo === 'riquadro') {
       box.append(h('div', { className: 'riquadro' }, h('b', { textContent: b.titolo }), h('div', {}, testo(b.testo))));
     } else box.append(h('p', {}, testo(b.testo)));
   }
@@ -794,6 +786,8 @@ function apriMostro(scheda) {
   }
 
   corpo.append(ricordareConoscenze(scheda, voci, livello, regole));
+  if (scheda.testo) corpo.append(h('h3', { className: 'titoletto', textContent: "Nell'avventura" }), schedaAvventura(scheda),
+    h('h3', { className: 'titoletto', textContent: 'Nel manuale' }));
 
   for (const v of voci) {
     corpo.append(h('div', { className: 'scheda-manuale' },
@@ -2483,4 +2477,35 @@ function mostraInPagina(corpo, titolo) {
   w.scrollTo(0, 0);
   w.focus();
   return true;
+}
+
+// ---------------------------------------------------------------- schede dell'avventura (mostri, PNG, pericoli)
+
+const CLASSE_TRATTO = (t) => (t === 'NON COMUNE' ? 't-non-comune' : /^RAR[AO]$/.test(t) ? 't-rara' : /^UNIC[AO]$/.test(t) ? 't-unica'
+  : /^(LB|NB|CB|LN|N|CN|LM|NM|CM)$/.test(t) ? 't-allineamento'
+    : /^(MINUSCOL|PICCOL|MEDI|GRANDE|ENORME|MASTODONTIC)/.test(t) ? 't-taglia' : '');
+
+// Scheda formattata come nel manuale: nome e grado, tratti colorati, una riga per sezione con i grassetti.
+function schedaAvventura(b, oggetti = [], onApri = null) {
+  const { nome, tratti } = dividiNome(b.nome);
+  const completa = b.rif?.some((r) => app.mostri?.mostri?.[r]);
+  return h('div', { className: 'scheda-pf' },
+    h('div', { className: 'testata' },
+      onApri ? h('button', { className: 'nome-scheda', textContent: nome, title: 'Apri la scheda in una pagina a parte', onclick: onApri }) : h('b', { textContent: nome }),
+      h('span', {}, b.grado ?? '', onApri ? h('button', { className: 'apri-mostro', textContent: completa ? '📘' : '↗',
+        title: completa ? 'Scheda e statistiche complete dal manuale, in una pagina a parte' : 'Apri la scheda in una pagina a parte', onclick: onApri }) : null)),
+    tratti.length ? h('div', { className: 'tratti' }, ...tratti.map((t) => h('span', { className: CLASSE_TRATTO(t), textContent: t }))) : null,
+    h('div', { className: 'corpo' }, ...righeScheda(b.testo).map((r) => (r.tipo === 'linea' ? h('hr')
+      : h('div', { className: r.tipo === 'esito' ? 'esito-riga' : 'voce' },
+        ...r.parti.map(([t, grassetto]) => (grassetto ? h('b', { textContent: t }) : collega(t, oggetti))))))));
+}
+
+// Clic su una scheda dell'avventura: con le statistiche del manuale apre quelle, altrimenti la sola scheda.
+function apriSchedaStat(b) {
+  if (b.rif?.some((r) => app.mostri?.mostri?.[r])) { apriMostro(b); return; }
+  const corpo = $('corpoMostro');
+  corpo.replaceChildren(schedaAvventura(b));
+  if (mostraInPagina(corpo, `${dividiNome(b.nome).nome} — ${b.grado ?? ''}`)) return;
+  if (!$('dlgMostro').open) $('dlgMostro').showModal();
+  corpo.scrollTop = 0;
 }

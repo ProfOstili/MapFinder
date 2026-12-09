@@ -20,6 +20,7 @@ const FILE = [
   'js/editor.js',
   'js/gruppo.js',
   'js/negozio.js',
+  'js/schede.js',
   'js/geometria.js',
   'js/giocatori.js',
   'js/immagine.js',
