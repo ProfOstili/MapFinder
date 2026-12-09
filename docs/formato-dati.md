@@ -133,6 +133,24 @@ finestra dell'oggetto mostra le schede e la CD per Identificare Magia (abilità 
 dall'incantesimo per bacchette e pergamene) o Identificare Alchimia, con l'esito del tiro. La scheda "💰"
 del pannello raccoglie il bottino per personaggio e gli oggetti ancora da trovare nella mappa.
 
+### Negozi di Otari (`avventure/<avventura>/negozi.json`, facoltativo)
+
+Generato da `negozi.py` nella cartella dati (contiene i testi dei manuali: mai nel repository).
+
+```json
+{ "negozi":  [{ "id": "botti", "nome": "…", "area": "L10", "livello": 4, "png": "…",
+                "categorie": ["alchemici", "pozioni", "pergamene"], "tradizioni": ["divina"] }],
+  "oggetti": [{ "id": "elisir-della-vita-minore", "nome": "Elisir della vita", "variante": "minore", "livello": 1,
+                "prezzo": "3 mo", "prezzoMr": 300, "categoria": "pozioni", "tratti": ["ALCHEMICO", "…"],
+                "monouso": true, "base": false, "negozi": ["botti"], "ordinabile": ["botti"], "scheda": "…" }],
+  "schede":  { "<id scheda>": { "nome": "…", "tratti": [], "campi": {}, "paragrafi": [], "fonte": "Manuale di gioco, pag. …" } } }
+```
+
+`negozi`: dove l'oggetto può essere in vendita (monouso fino al 10°, permanenti fino al livello del negozio).
+`ordinabile`: dove si può ordinare, a qualunque livello. `base`: merce comune sempre disponibile; il resto
+gira ogni settimana di gioco (`js/negozio.js`). Categorie: armi, armature, munizioni, pozioni, alchemici,
+pergamene, bacchette, talismani, rune, magici, equipaggiamento.
+
 ## Come si calcola il buio
 
 1. Si parte da tutto nero.
@@ -165,14 +183,28 @@ del pannello raccoglie il bottino per personaggio e gli oggetti ancora da trovar
       "rif": ["mdg-kukri-del-salasso"], "livello": 6, "prezzo": "240 mo", "chi": "Gruppo",
       "identificato": false, "preso": "2026-12-08" }
   ],
-  "tempo": { "dataIniziale": "4721-04-01", "minuti": 1965.5, "velocita": 5, "mostraSuTV": true }
+  "tempo": { "dataIniziale": "4721-04-01", "minuti": 1965.5, "velocita": 5, "mostraSuTV": true },
+  "negozio": {
+    "settimana": 2779, "limiteOrdini": 10,
+    "merce": [{ "id": "elisir-della-vita-minore", "negozio": "botti", "quantita": 3 }],
+    "ordini": [{ "id": "o…", "oggetto": "…", "nome": "…", "variante": null, "livello": 6, "negozio": "wrin", "area": "L4",
+                 "chi": "Nome PG", "prezzo": "275 mo", "ordinatoA": 1965, "arrivoA": 12045,
+                 "consegnato": false, "avvisato": false }]
+  }
 }
 ```
 
 `diario`, `autori` e `bottino` sono facoltativi: gli stati salvati prima restano validi. Nel `bottino`
 `area` è la sezione dei testi (E23 anche per le aree E23a…E23e) e i nomi di `chi` sono quelli di `autori`.
 `autori` è anche l'elenco dei personaggi del gruppo, gestito da ☰ → Personaggi del gruppo (`js/gruppo.js`):
-rinominare un personaggio aggiorna `diario[].autore` e `bottino[].chi`.
+rinominare un personaggio aggiorna `diario[].autore`, `bottino[].chi` e `negozio.ordini[].chi`.
+Le voci del bottino comprate al negozio hanno `chiave` `acquisto/<id>`, `origine: "acquisto"`, `catalogo`
+(id in `negozi.json`) e `quantita`.
+
+`negozio` (facoltativo): `settimana` è il numero della settimana di gioco (Lunadì–Soledì) della merce in
+`merce`; la merce si rifà quando l'orologio entra in una settimana successiva o con "Nuova merce".
+`ordini[].ordinatoA`/`arrivoA` sono minuti di gioco come `tempo.minuti`; `avvisato` evita di ripetere
+l'avviso d'arrivo.
 
 `tempo` è l'orologio di gioco (facoltativo): `minuti` di gioco trascorsi dalla mezzanotte di `dataIniziale`
 (anno nel Calendario di Absalom), `velocita` in minuti di gioco per minuto reale. Mesi e giorni della
