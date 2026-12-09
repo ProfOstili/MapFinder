@@ -26,6 +26,7 @@ let vistaAttuale = null, vistaPartenza = null, vistaArrivo = null, inizioMovimen
 let richiestaDisegno = false;
 let chiaveCartiglio = null, inizioCartiglio = 0;
 let tempo = null;         // fascia del giorno e buio dal master (orologio di gioco)
+let negozio = null;       // merce del negozio di Otari da mostrare (messaggio 'negozio')
 let telaBuio = null;      // aree all'aperto della mappa, da velare di notte
 
 function dimensioni() {
@@ -113,6 +114,7 @@ function disegna(ora) {
   if (tempo?.mostra) disegnaFascia(w, h);
   const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
   if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
+  if (negozio?.aperto) disegnaNegozio(w, h);
 
   if (scena.mostraCalibrazione) disegnaQuadratoProva(w, h);
 
@@ -336,6 +338,53 @@ function disegnaFascia(w, h) {
   ctx.restore();
 }
 
+// Riquadro con la merce del negozio: una categoria, una pagina alla volta (il master la sceglie).
+function disegnaNegozio(w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  const fs = Math.max(16 * dpr, Math.min(h / 34, 30 * dpr));
+  const righe = negozio.righe ?? [];
+  const larg = Math.min(w * 0.9, fs * 42), alt = fs * (4.2 + Math.max(1, righe.length) * 1.45);
+  const x0 = (w - larg) / 2, y0 = Math.max(fs, (h - alt) / 2);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgba(20,16,10,.92)';
+  ctx.strokeStyle = 'rgba(217,164,65,.9)';
+  ctx.lineWidth = Math.max(2, fs * 0.1);
+  ctx.beginPath(); ctx.roundRect(x0, y0, larg, alt, fs * 0.5); ctx.fill(); ctx.stroke();
+  const pad = fs * 0.9;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f3e3bf';
+  ctx.font = `bold ${fs * 1.2}px Georgia, 'Times New Roman', serif`;
+  ctx.fillText(`🛒 Otari — ${negozio.categoria}`, x0 + pad, y0 + pad * 0.8);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#d8c08e';
+  ctx.font = `italic ${fs * 0.75}px Georgia, 'Times New Roman', serif`;
+  const pagine = negozio.pagine > 1 ? ` · pagina ${negozio.pagina + 1} di ${negozio.pagine}` : '';
+  ctx.fillText(`${negozio.settimana}${pagine}`, x0 + larg - pad, y0 + pad);
+  const colonne = [0, 0.56, 0.66, 0.79].map((f) => x0 + pad + f * (larg - pad * 2));
+  let y = y0 + fs * 3;
+  ctx.textAlign = 'left';
+  if (!righe.length) {
+    ctx.fillStyle = '#d8c08e';
+    ctx.font = `italic ${fs}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText('Niente in vendita in questa categoria.', colonne[0], y);
+  }
+  for (const r of righe) {
+    ctx.fillStyle = '#f3e3bf';
+    ctx.font = `${fs}px Georgia, 'Times New Roman', serif`;
+    const nome = r.nome + (r.quantita ? ` ×${r.quantita}` : '');
+    ctx.fillText(nome, colonne[0], y, colonne[1] - colonne[0] - fs * 0.5);
+    ctx.fillStyle = '#d8c08e';
+    ctx.fillText(`liv. ${r.livello}`, colonne[1], y);
+    ctx.fillText(r.prezzo, colonne[2], y);
+    ctx.font = `italic ${fs * 0.85}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(r.negozio, colonne[3], y + fs * 0.1, x0 + larg - pad - colonne[3]);
+    y += fs * 1.45;
+  }
+  ctx.restore();
+}
+
 function disegnaQuadratoProva(w, h) {
   const lato = 5 * pxPerQuadretto(scena.calibrazione, schermoFisico());
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -424,6 +473,7 @@ canale.onmessage = (e) => {
   const m = e.data;
   if (m?.tipo === 'scena') ricevi(m);
   if (m?.tipo === 'tempo') { tempo = m.tempo; pianifica(); }
+  if (m?.tipo === 'negozio') { negozio = m.negozio; pianifica(); }
   if (m?.tipo === 'chi-ce') inviaDimensioni();
 };
 

@@ -194,6 +194,20 @@ dialog a { color: var(--accento); }
 #dlgFascia .riga { display: flex; flex-wrap: wrap; gap: 8px; }
 #orologio[hidden], #comandiTempo[hidden] { display: none; }
 #dlgGruppo { width: 440px; }
+#dlgNegozio { width: 860px; max-width: 95vw; max-height: 90vh; overflow: auto; }
+#dlgNegozio .testata-negozio { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+#dlgNegozio h2 { margin: 0; }
+#negSchede { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 6px; }
+#negSchede button { font-size: 12.5px; padding: 4px 8px; }
+#dlgNegozio .filtri-negozio input { flex: 1; }
+#negElenco table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#negElenco td, #negElenco th { padding: 4px 6px; border-bottom: 1px solid var(--bordo); text-align: left; }
+#negElenco th { color: var(--tenue); font-weight: normal; }
+#negElenco td.num { text-align: right; white-space: nowrap; }
+#negElenco tr.arrivato td { color: var(--verde); }
+#dlgConfermaNegozio { width: 420px; }
+#dlgConfermaNegozio .colonna { margin: 8px 0 12px; }
+#dlgConfermaNegozio .grande { font-size: 16px; color: var(--accento); }
 #listaGruppo { margin: 10px 0; }
 #listaGruppo .personaggio { display: flex; gap: 6px; align-items: center; }
 #listaGruppo .personaggio input { flex: 1; }

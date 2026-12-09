@@ -20,6 +20,7 @@
     </div>
     <div class="gruppo" id="salvataggio">
       <div id="timer"><span id="testoSalvataggio">…</span><div id="barraTimer"><div></div></div></div>
+      <button id="apriNegozio" hidden title="Merce in vendita a Otari, ordini e consegne">🛒 Negozio</button>
       <span id="pulsantiMappe"></span>
       <button id="salvaOra">Salva ora</button>
       <button id="apriMenu" title="Altre opzioni">☰</button>
@@ -149,6 +150,7 @@
       <select id="tempoMeseIniz"></select>
       <input id="tempoAnnoIniz" type="number" min="1" max="9999"> CA</div>
     <label class="spunta"><input id="tempoTV" type="checkbox"> Mostra fascia del giorno e buio sulla TV</label>
+    <div class="riga">Livello massimo degli ordini a Otari <input id="limiteOrdini" type="number" min="1" max="20"></div>
     <p class="nota">Calendario di Golarion (Manuale di gioco, pag. 419). Cambiare la data d'inizio sposta tutte le date.</p>
   </fieldset>
   <input id="fileImporta" type="file" accept="application/json,.json" hidden>
@@ -175,6 +177,33 @@
     <button id="aggiungiPersonaggio" class="primario">Aggiungi</button>
   </div>
   <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="dlgNegozio">
+  <div class="testata-negozio">
+    <h2>🛒 Negozi di Otari <span id="negSettimana" class="nota"></span></h2>
+    <div class="riga">
+      <label class="spunta"><input id="negTV" type="checkbox"> Mostra sulla TV</label>
+      <button id="negPrec" title="Pagina precedente sulla TV">‹</button><span id="negPagina" class="nota"></span><button id="negSucc" title="Pagina successiva sulla TV">›</button>
+      <button id="negNuovaMerce" title="Estrae subito nuova merce a rotazione">Nuova merce</button>
+    </div>
+  </div>
+  <div id="negSchede" class="schede"></div>
+  <div class="riga filtri-negozio">
+    <select id="negFiltro"></select>
+    <input id="negCerca" type="text" placeholder="Cerca…">
+  </div>
+  <div id="negElenco"></div>
+  <form method="dialog"><button>Chiudi</button></form>
+</dialog>
+
+<dialog id="dlgConfermaNegozio">
+  <h2 id="cnTitolo"></h2>
+  <div id="cnCorpo" class="colonna"></div>
+  <div class="riga">
+    <button id="cnSi" class="primario"></button>
+    <button id="cnNo">Annulla</button>
+  </div>
 </dialog>
 
 <dialog id="dlgAvvioTempo">

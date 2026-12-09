@@ -28,6 +28,11 @@ export async function caricaOggetti(cartellaAvventura) {
   try { return await leggiJSON(`${cartellaAvventura}oggetti.json`); } catch { return null; }
 }
 
+// Catalogo dei negozi (facoltativo): avventure/<avv>/negozi.json, generato da negozi.py nella cartella dati.
+export async function caricaNegozi(cartellaAvventura) {
+  try { return await leggiJSON(`${cartellaAvventura}negozi.json`); } catch { return null; }
+}
+
 export function immagineDaBlob(blob) {
   return new Promise((ok, ko) => {
     const url = URL.createObjectURL(blob);

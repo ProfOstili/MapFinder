@@ -3,7 +3,7 @@ import './installa.js';
 
 import { CONFIG } from './config.js';
 import {
-  caricaIndice, caricaDefinizione, caricaDescrizioni, caricaMostri, caricaOggetti, trovaMappa, caricaImmagineMappa,
+  caricaIndice, caricaDefinizione, caricaDescrizioni, caricaMostri, caricaOggetti, caricaNegozi, trovaMappa, caricaImmagineMappa,
 } from './dati.js';
 import {
   supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
@@ -28,6 +28,10 @@ import { assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, format
 import {
   MESI, VELOCITA, assicuraTempo, momento, fasciaDi, fasciaSuccessiva, limitiFascia, testoData, testoOra, datiTV,
 } from './orologio.js';
+import {
+  CATEGORIE, assicuraNegozio, aggiornaSettimana, nuovaMerce, merceInVendita, ordinabili, giorniConsegna, prezzoOrdineMr,
+  testoPrezzo, compra, ordina, ordiniDaAvvisare, consegna, annullaOrdine,
+} from './negozio.js';
 
 const $ = (id) => document.getElementById(id);
 const tela = $('tela');
@@ -55,6 +59,7 @@ const app = {
   mostri: null,             // schede complete dei mostri dell'avventura (mostri.json), se ci sono
   mostriDa: null,           // cartella da cui sono state lette
   oggetti: null,            // schede degli oggetti del tesoro (oggetti.json), se ci sono
+  negozi: null,             // catalogo dei negozi di Otari (negozi.json), se c'è
   scheda: 'aree',           // pannello laterale: 'aree' | 'diario' | 'livello' | 'bottino'
   areaNote: null,           // id dell'area di cui il pannello mostra le note
   cartiglio: null,          // id dell'area le cui note sono mostrate sulla TV
@@ -151,7 +156,7 @@ function datiCartiglio() {
 
 canale.onmessage = (e) => {
   const m = e.data;
-  if (m?.tipo === 'ciao') inviaScena(true);
+  if (m?.tipo === 'ciao') { inviaScena(true); inviaNegozio(); }
   if (m?.tipo === 'dimensioni') {
     const g = app.giocatori;
     const nuovo = !g || g.larghezza !== m.larghezza || g.altezza !== m.altezza || g.dpr !== m.dpr
@@ -645,8 +650,8 @@ function apriOggetto(o, dove = null) {
 }
 
 // Menu "chi l'ha preso": nessuno, i nomi già usati nel diario, un nome nuovo.
-function selettorePossessore(valore, onchange) {
-  const sel = h('select', { title: 'Chi ha preso l\'oggetto' }, h('option', { value: '', textContent: '— nella stanza —' }));
+function selettorePossessore(valore, onchange, { acquisto = false } = {}) {
+  const sel = h('select', { title: 'Chi ha preso l\'oggetto' }, h('option', { value: '', textContent: acquisto ? '— togli dal bottino —' : '— nella stanza —' }));
   assicuraDiario(app.stato);
   const nomi = [...app.stato.autori];
   if (valore && !nomi.includes(valore)) nomi.push(valore);
@@ -700,15 +705,24 @@ function pannelloBottino(p) {
     sez.append(h('div', { className: 'chi' }, h('b', { textContent: chi }),
       totale ? h('span', { className: 'nota', textContent: `valore ${formattaMo(totale)}` }) : null));
     for (const b of voci) {
-      const apri = (e) => { e.preventDefault(); apriOggetto(b, { mappa: b.mappa, sezione: b.area }); };
+      const apri = (e) => { e.preventDefault(); if (b.catalogo) apriSchedaCatalogo(app.negozi?.oggetti.find((o) => o.id === b.catalogo) ?? b); else apriOggetto(b, { mappa: b.mappa, sezione: b.area }); };
+      const comprato = b.origine === 'acquisto';
       sez.append(h('div', { className: 'oggetto-tesoro' + (b.identificato ? ' identificato' : '') },
         h('input', { type: 'checkbox', checked: b.identificato, title: 'Identificato',
           onchange: (e) => { b.identificato = e.target.checked; bottinoCambiato(); } }),
-        h('a', { href: '#', className: 'oggetto', textContent: maiuscola(b.nome) + (b.quantita ? ` (${b.quantita})` : ''), onclick: apri }),
+        h('a', { href: '#', className: 'oggetto', textContent: maiuscola(b.nome) + (comprato && b.variante ? ` ${b.variante}` : '') + (b.quantita ? ` (${b.quantita})` : ''), onclick: apri }),
         h('span', { className: 'dettagli', textContent: [b.livello != null ? `liv. ${b.livello}` : null, b.prezzo].filter(Boolean).join(' · ') }),
-        h('button', { className: 'luogo', textContent: b.area, title: `Trovato in ${b.area} (${nomiMappe[b.mappa] ?? b.mappa}): apri la stanza`,
-          onclick: () => vaiAllaSezione(b.mappa, b.area) }),
-        selettorePossessore(b.chi, (nuovo) => { assegna(app.stato, { mappa: b.mappa, sezione: b.area, oggetto: b }, nuovo); bottinoCambiato(); })));
+        comprato
+          ? h('span', { className: 'luogo', textContent: '🛒', title: `Comprato a Otari (${b.area})` })
+          : h('button', { className: 'luogo', textContent: b.area, title: `Trovato in ${b.area} (${nomiMappe[b.mappa] ?? b.mappa}): apri la stanza`,
+            onclick: () => vaiAllaSezione(b.mappa, b.area) }),
+        selettorePossessore(b.chi, (nuovo) => {
+          if (!comprato) { assegna(app.stato, { mappa: b.mappa, sezione: b.area, oggetto: b }, nuovo); bottinoCambiato(); return; }
+          if (nuovo) { b.chi = nuovo; bottinoCambiato(); return; }
+          if (!confirm(`Togliere ${maiuscola(b.nome)} dal bottino di ${b.chi}?`)) { aggiornaPannello(); return; }
+          app.stato.bottino = assicuraBottino(app.stato).filter((x) => x.chiave !== b.chiave);
+          bottinoCambiato();
+        }, { acquisto: comprato })));
     }
   }
   const daNonIdentificare = bottino.filter((b) => !b.identificato).length;
@@ -1213,6 +1227,7 @@ function aggiornaOrologio() {
   if (document.activeElement !== $('tempoCursore')) $('tempoCursore').value = m.minutiGiorno;
   $('tempoVelocita').value = String(t.velocita);
   inviaTempo();
+  controllaNegozio();
   if (!orologio.chiestoAvvio) chiediAvvioTempo();
 }
 
@@ -1318,6 +1333,7 @@ function compilaOpzioniTempo() {
   if (!mese.options.length) MESI.forEach((n, i) => mese.append(h('option', { value: String(i + 1), textContent: n })));
   $('tempoGiornoIniz').value = g; mese.value = String(m); $('tempoAnnoIniz').value = a;
   $('tempoTV').checked = t.mostraSuTV;
+  $('limiteOrdini').value = assicuraNegozio(app.stato).limiteOrdini;
 }
 function cambiaDataIniziale() {
   const g = Number($('tempoGiornoIniz').value), m = Number($('tempoMeseIniz').value), a = Number($('tempoAnnoIniz').value);
@@ -1366,6 +1382,7 @@ async function apriMappa(mappaId, { segna = true } = {}) {
   if (app.mostriDa !== cartellaAvventura) {
     app.mostri = await caricaMostri(cartellaAvventura);
     app.oggetti = await caricaOggetti(cartellaAvventura);
+    app.negozi = await caricaNegozi(cartellaAvventura);
     app.mostriDa = cartellaAvventura;
   }
   let immagine;
@@ -1423,6 +1440,7 @@ function popolaPulsantiMappe() {
 
 function aggiornaPulsantiMappe() {
   for (const b of $('pulsantiMappe').children) b.classList.toggle('attivo', b.dataset.mappa === app.def?.id);
+  aggiornaPulsanteNegozio();
 }
 
 function vaiACollegamento(c) {
@@ -2048,3 +2066,266 @@ avvia();
 
 // Per i test automatici.
 window.__mapfinder = app;
+
+// ---------------------------------------------------------------- negozi di Otari (negozio.js)
+
+const RIGHE_TV = 12;
+const ui = { scheda: 'pozioni', filtro: '', cerca: '', pagina: 0, tv: false };
+
+function inOtari() { return app.def?.id === 'otari' && !!app.negozi; }
+
+// Chiamata a ogni aggiornamento dell'orologio: settimana nuova e ordini arrivati.
+function controllaNegozio() {
+  if (!app.negozi || !app.stato) return;
+  const n = assicuraNegozio(app.stato);
+  const primaVolta = n.settimana === null;
+  let cambiato = false;
+  if (aggiornaSettimana(app.stato, app.negozi, tempo())) {
+    cambiato = true;
+    if (!primaVolta) avviso('🛒 Nuova merce a Otari', false, 8000);
+    if ($('dlgNegozio').open) disegnaNegozio();
+  }
+  for (const o of ordiniDaAvvisare(app.stato, tempo().minuti)) {
+    o.avvisato = true;
+    cambiato = true;
+    avviso(`📦 È arrivato ${nomeOggetto(o)} per ${o.chi} alla ${nomeNegozio(o.negozio)}`, false, 12000);
+  }
+  if (cambiato) app.salvataggio.segnaModifica();
+  aggiornaPulsanteNegozio();
+}
+
+function aggiornaPulsanteNegozio() {
+  const b = $('apriNegozio');
+  b.hidden = !inOtari();
+  const arrivati = app.stato && app.negozi ? assicuraNegozio(app.stato).ordini.filter((o) => o.avvisato && !o.consegnato).length : 0;
+  b.textContent = arrivati ? `🛒 Negozio · 📦 ${arrivati}` : '🛒 Negozio';
+}
+
+const nomeNegozio = (id) => app.negozi?.negozi.find((x) => x.id === id)?.nome ?? id;
+const nomeOggetto = (o) => maiuscola(o.nome) + (o.variante ? ` (${o.variante})` : '');
+
+function inizioSettimana() {
+  const t = tempo();
+  const m = momento(t);
+  return testoData(momento({ ...t, minuti: t.minuti - m.settimana * 1440 - m.minutiGiorno }));
+}
+
+function righeFiltrate(righe) {
+  const cerca = ui.cerca.trim().toLowerCase();
+  return righe.filter((r) => (!ui.filtro || (r.negozio?.id ?? r.negozi?.[0]?.id) === ui.filtro || r.negozi?.some((x) => x.id === ui.filtro))
+    && (!cerca || nomeOggetto(r.oggetto).toLowerCase().includes(cerca)));
+}
+
+function apriNegozio() {
+  if (!app.negozi) return;
+  const sel = $('negFiltro');
+  sel.replaceChildren(h('option', { value: '', textContent: 'Tutti i negozi' }),
+    ...app.negozi.negozi.map((n) => h('option', { value: n.id, textContent: `${n.nome} (liv. ${n.livello})` })));
+  sel.value = ui.filtro;
+  $('negCerca').value = ui.cerca;
+  $('negTV').checked = ui.tv;
+  disegnaNegozio();
+  $('dlgNegozio').showModal();
+  inviaNegozio();   // disegnaNegozio ha mandato la merce a finestra ancora chiusa
+}
+
+function disegnaNegozio() {
+  const n = assicuraNegozio(app.stato);
+  $('negSettimana').textContent = `· settimana di ${inizioSettimana()}`;
+  const inVendita = righeFiltrate(merceInVendita(app.negozi, n));
+  const schede = $('negSchede');
+  schede.replaceChildren();
+  const arrivati = n.ordini.filter((o) => o.avvisato && !o.consegnato).length;
+  const voci = [...CATEGORIE.map((c) => [c.id, `${c.nome} ${inVendita.filter((r) => r.oggetto.categoria === c.id).length}`]),
+    ['ordina', '📜 Ordina'], ['ordini', `📦 Ordini ${n.ordini.filter((o) => !o.consegnato).length}${arrivati ? ` (${arrivati} arrivati)` : ''}`]];
+  for (const [id, testo] of voci) {
+    schede.append(h('button', { textContent: testo, className: ui.scheda === id ? 'attivo' : '',
+      onclick: () => { ui.scheda = id; ui.pagina = 0; disegnaNegozio(); inviaNegozio(); } }));
+  }
+  const elenco = $('negElenco');
+  elenco.replaceChildren();
+  if (ui.scheda === 'ordina') elenco.append(tabellaOrdina(n));
+  else if (ui.scheda === 'ordini') elenco.append(tabellaOrdini(n));
+  else elenco.append(tabellaVendita(inVendita.filter((r) => r.oggetto.categoria === ui.scheda)));
+  const pagine = paginaTV().pagine;
+  $('negPagina').textContent = ui.tv && pagine > 1 ? `${ui.pagina + 1}/${pagine}` : '';
+  inviaNegozio();
+}
+
+const bottoneScheda = (o) => h('button', { textContent: '📘', title: 'Scheda dell\'oggetto', onclick: () => apriSchedaCatalogo(o) });
+
+function tabellaVendita(righe) {
+  if (!righe.length) return h('p', { className: 'nota', textContent: 'Niente in vendita in questa categoria (con questi filtri).' });
+  righe.sort((a, b) => a.oggetto.livello - b.oggetto.livello || a.oggetto.nome.localeCompare(b.oggetto.nome));
+  return h('table', {}, h('tr', {}, ...['Oggetto', 'Liv.', 'Prezzo', 'Negozio', 'Pezzi', ''].map((t) => h('th', { textContent: t }))),
+    ...righe.map((r) => h('tr', {},
+      h('td', { textContent: nomeOggetto(r.oggetto) }), h('td', { className: 'num', textContent: r.oggetto.livello }),
+      h('td', { className: 'num', textContent: r.oggetto.prezzo }), h('td', { textContent: r.negozio.nome }),
+      h('td', { className: 'num', textContent: r.quantita ?? '' }),
+      h('td', {}, bottoneScheda(r.oggetto), h('button', { textContent: 'Compra', onclick: () => confermaAcquisto(r) })))));
+}
+
+function tabellaOrdina(n) {
+  const righe = righeFiltrate(ordinabili(app.negozi, n));
+  if (!ui.cerca.trim()) {
+    return h('p', { className: 'nota', textContent: `Scrivi nel campo "Cerca…" il nome dell'oggetto da ordinare (${righe.length} oggetti ordinabili fino al ${n.limiteOrdini}° livello; il limite si cambia nel menu ☰).` });
+  }
+  const mostrate = righe.sort((a, b) => a.oggetto.livello - b.oggetto.livello).slice(0, 80);
+  return h('table', {}, h('tr', {}, ...['Oggetto', 'Liv.', 'Prezzo + 10%', 'Ordina presso', ''].map((t) => h('th', { textContent: t }))),
+    ...mostrate.map((r) => {
+      const sel = h('select', {}, ...r.negozi.map((x) => h('option', { value: x.id, textContent: x.nome })));
+      return h('tr', {}, h('td', { textContent: nomeOggetto(r.oggetto) }), h('td', { className: 'num', textContent: r.oggetto.livello }),
+        h('td', { className: 'num', textContent: testoPrezzo(prezzoOrdineMr(r.oggetto.prezzoMr)) }), h('td', {}, sel),
+        h('td', {}, bottoneScheda(r.oggetto), h('button', { textContent: 'Ordina',
+          onclick: () => confermaOrdine(r.oggetto, r.negozi.find((x) => x.id === sel.value)) })));
+    }));
+}
+
+function tabellaOrdini(n) {
+  const aperti = n.ordini.filter((o) => !o.consegnato).sort((a, b) => a.arrivoA - b.arrivoA);
+  if (!aperti.length) return h('p', { className: 'nota', textContent: 'Nessun ordine in corso.' });
+  const ora = tempo().minuti;
+  return h('table', {}, h('tr', {}, ...['Oggetto', 'Per', 'Negozio', 'Prezzo', 'Arrivo', ''].map((t) => h('th', { textContent: t }))),
+    ...aperti.map((o) => {
+      const arrivato = o.arrivoA <= ora;
+      const azione = arrivato
+        ? h('button', { className: 'primario', textContent: 'Consegna', onclick: () => {
+          consegna(app.stato, app.negozi, o.id); negozioCambiato(); avviso(`${nomeOggetto(o)} consegnato a ${o.chi}: è nel bottino`); } })
+        : h('button', { className: 'pericolo', textContent: 'Annulla', onclick: () => {
+          if (!confirm(`Annullare l'ordine di ${nomeOggetto(o)} per ${o.chi}?\nRicorda di restituire ${o.prezzo} sulla scheda di ${o.chi}.`)) return;
+          annullaOrdine(app.stato, o.id); negozioCambiato(); } });
+      return h('tr', { className: arrivato ? 'arrivato' : '' }, h('td', { textContent: nomeOggetto(o) }), h('td', { textContent: o.chi }),
+        h('td', { textContent: nomeNegozio(o.negozio) }), h('td', { className: 'num', textContent: o.prezzo }),
+        h('td', { textContent: arrivato ? 'arrivato' : testoData(momento({ ...tempo(), minuti: o.arrivoA })) }), h('td', {}, azione));
+    }));
+}
+
+function negozioCambiato() {
+  app.salvataggio.segnaModifica();
+  aggiornaPulsanteNegozio();
+  aggiornaPannello();
+  if ($('dlgNegozio').open) disegnaNegozio();
+}
+
+// Finestra di conferma comune ad acquisti e ordini.
+function conferma(titolo, corpo, testoSi, onSi) {
+  $('cnTitolo').textContent = titolo;
+  $('cnCorpo').replaceChildren(...corpo);
+  $('cnSi').textContent = testoSi;
+  $('cnSi').onclick = () => { if (onSi() !== false) $('dlgConfermaNegozio').close(); };
+  $('cnNo').onclick = () => $('dlgConfermaNegozio').close();
+  $('dlgConfermaNegozio').showModal();
+}
+
+function selettoreCompratore(onchange) {
+  let scelto = personaggi(app.stato)[0] ?? AUTORE_PREDEFINITO;
+  const box = h('span');
+  const metti = () => box.replaceChildren(selettoreAutore(scelto, (nome) => { scelto = nome; onchange?.(nome); metti(); }));
+  metti();
+  return { el: box, valore: () => scelto };
+}
+
+function confermaAcquisto(r) {
+  const o = r.oggetto;
+  const max = r.quantita ?? 20;
+  const quanti = h('input', { type: 'number', min: 1, max, value: 1 });
+  const totale = h('div', { className: 'grande' });
+  const aggiorna = () => { totale.textContent = `Totale: ${testoPrezzo(o.prezzoMr * (Number(quanti.value) || 0))}`; };
+  quanti.oninput = aggiorna;
+  aggiorna();
+  const chi = selettoreCompratore();
+  conferma(`Comprare ${nomeOggetto(o)}?`, [
+    h('div', { textContent: `${r.negozio.nome} · livello ${o.livello} · ${o.prezzo} l'uno` }),
+    h('label', { className: 'riga' }, `Quanti? (massimo ${max}) `, quanti),
+    h('label', { className: 'riga' }, 'Chi compra? ', chi.el), totale,
+  ], 'Compra', () => {
+    const q = Math.floor(Number(quanti.value));
+    if (!(q >= 1 && q <= max)) { avviso(`Scegli da 1 a ${max} pezzi`, true); return false; }
+    const voce = compra(app.stato, app.negozi, { id: o.id, negozio: r.negozio.id }, q, chi.valore());
+    if (!voce) { avviso('Non ci sono abbastanza pezzi', true); return false; }
+    negozioCambiato();
+    avviso(`Togli ${testoPrezzo(o.prezzoMr * q)} dalla scheda di ${voce.chi}`, false, 10000);
+    return true;
+  });
+}
+
+function confermaOrdine(o, negozio) {
+  const giorni = giorniConsegna(o.livello);
+  const t = tempo();
+  const arrivo = testoData(momento({ ...t, minuti: t.minuti + giorni * 1440 }));
+  const prezzo = testoPrezzo(prezzoOrdineMr(o.prezzoMr));
+  const chi = selettoreCompratore();
+  conferma(`Ordinare ${nomeOggetto(o)}?`, [
+    h('div', { textContent: `Presso ${negozio.nome} · livello ${o.livello}` }),
+    h('div', { className: 'grande', textContent: `${prezzo} (prezzo + 10% di spedizione)` }),
+    h('div', { textContent: `Arriva tra ${giorni} giorn${giorni === 1 ? 'o' : 'i'}: ${arrivo}` }),
+    h('label', { className: 'riga' }, 'Per chi? ', chi.el),
+  ], 'Ordina', () => {
+    ordina(app.stato, o, negozio, chi.valore(), tempo().minuti, giorni);
+    negozioCambiato();
+    avviso(`Ordinato. Togli ${prezzo} dalla scheda di ${chi.valore()}`, false, 10000);
+    return true;
+  });
+}
+
+// Scheda dell'oggetto dal catalogo dei negozi (stessa finestra delle schede dei mostri).
+function apriSchedaCatalogo(o) {
+  const s = app.negozi?.schede?.[o.scheda];
+  if (!s) { avviso('Scheda non disponibile', true); return; }
+  const corpo = $('corpoMostro');
+  corpo.replaceChildren(
+    h('h2', {}, `${nomeOggetto(o)} `, h('span', { className: 'grado-mostro', textContent: `Oggetto ${o.livello}` })),
+    h('p', { className: 'nota', textContent: [o.prezzo, CATEGORIE.find((c) => c.id === o.categoria)?.nome].filter(Boolean).join(' · ') }),
+    h('div', { className: 'scheda-manuale scheda-oggetto' },
+      h('div', { className: 'testata' }, h('b', { textContent: s.nome.toUpperCase() })),
+      s.tratti?.length ? h('div', { className: 'tratti' }, ...s.tratti.map((t) => h('span', { textContent: t }))) : null,
+      h('div', { className: 'corpo' },
+        ...Object.entries(s.campi ?? {}).map(([k, v]) => h('p', {}, h('b', { textContent: `${k} ` }), v)),
+        ...(s.paragrafi ?? []).map((p) => h('p', { textContent: p }))),
+      h('div', { className: 'fonte', textContent: s.fonte })));
+  if (!$('dlgMostro').open) $('dlgMostro').showModal();
+  corpo.scrollTop = 0;
+}
+
+// ---- merce sulla TV
+function paginaTV() {
+  const cat = CATEGORIE.find((c) => c.id === ui.scheda);
+  if (!cat || !app.negozi || !app.stato) return { cat: null, righe: [], pagine: 1 };
+  const righe = righeFiltrate(merceInVendita(app.negozi, assicuraNegozio(app.stato)))
+    .filter((r) => r.oggetto.categoria === cat.id)
+    .sort((a, b) => a.oggetto.livello - b.oggetto.livello || a.oggetto.nome.localeCompare(b.oggetto.nome));
+  const pagine = Math.max(1, Math.ceil(righe.length / RIGHE_TV));
+  ui.pagina = Math.min(ui.pagina, pagine - 1);
+  return { cat, righe: righe.slice(ui.pagina * RIGHE_TV, (ui.pagina + 1) * RIGHE_TV), pagine };
+}
+
+function inviaNegozio() {
+  const aperto = ui.tv && $('dlgNegozio').open && inOtari();
+  const { cat, righe, pagine } = aperto ? paginaTV() : { cat: null, righe: [], pagine: 1 };
+  canale.postMessage({ tipo: 'negozio', negozio: {
+    aperto: aperto && !!cat, categoria: cat?.nome ?? '', settimana: aperto ? `settimana di ${inizioSettimana()}` : '',
+    pagina: ui.pagina, pagine,
+    righe: righe.map((r) => ({ nome: nomeOggetto(r.oggetto), livello: r.oggetto.livello, prezzo: r.oggetto.prezzo,
+      negozio: r.negozio.nome, quantita: r.quantita })),
+  } });
+}
+
+$('apriNegozio').onclick = apriNegozio;
+$('negFiltro').onchange = (e) => { ui.filtro = e.target.value; ui.pagina = 0; disegnaNegozio(); };
+$('negCerca').oninput = (e) => { ui.cerca = e.target.value; ui.pagina = 0; disegnaNegozio(); };
+$('negTV').onchange = (e) => { ui.tv = e.target.checked; ui.pagina = 0; disegnaNegozio(); };
+$('negPrec').onclick = () => { ui.pagina = Math.max(0, ui.pagina - 1); disegnaNegozio(); };
+$('negSucc').onclick = () => { ui.pagina = Math.min(paginaTV().pagine - 1, ui.pagina + 1); disegnaNegozio(); };
+$('negNuovaMerce').onclick = () => {
+  if (!confirm('Estrarre subito nuova merce a rotazione in tutti i negozi? Quella attuale sparisce.')) return;
+  nuovaMerce(app.stato, app.negozi, tempo());
+  ui.pagina = 0;
+  negozioCambiato();
+};
+$('dlgNegozio').addEventListener('close', inviaNegozio);
+$('limiteOrdini').onchange = (e) => {
+  const v = Math.round(Number(e.target.value));
+  if (!(v >= 1 && v <= 20)) { avviso('Il livello massimo va da 1 a 20', true); e.target.value = assicuraNegozio(app.stato).limiteOrdini; return; }
+  assicuraNegozio(app.stato).limiteOrdini = v;
+  app.salvataggio.segnaModifica();
+};
