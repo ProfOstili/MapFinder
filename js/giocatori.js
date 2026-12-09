@@ -157,7 +157,7 @@ function disegnaLuoghi(v, w, h) {
   ctx.setTransform(m);
 }
 
-// Icona di pergamena sulle aree già esplorate che hanno note nel diario.
+// Icona della penna sulle aree già esplorate che hanno note nel diario.
 function disegnaIconeNote(v, w, h) {
   const note = scena.note ?? {};
   const rivelate = new Set(scena.statoMappa.rivelate);
@@ -170,13 +170,14 @@ function disegnaIconeNote(v, w, h) {
     const [x, y] = a.etichetta ?? centroide(a.poligono);
     const q = m.transformPoint(new DOMPoint(x, y));
     if (q.x < -lato || q.y < -lato || q.x > w + lato || q.y > h + lato) continue;
-    disegnaPergamena(q.x, q.y, lato, scena.cartiglio?.area === a.id);
+    disegnaPenna(q.x, q.y, lato, scena.cartiglio?.area === a.id);
   }
   ctx.setTransform(m);
 }
 
-function disegnaPergamena(x, y, lato, evidenziata) {
-  const lw = lato * 0.78, lh = lato * 0.62;
+// Penna (il diario dei giocatori) dentro un tondo color pergamena.
+function disegnaPenna(x, y, lato, evidenziata) {
+  const r = lato * 0.42;
   ctx.save();
   ctx.translate(x, y);
   ctx.shadowColor = 'rgba(0,0,0,.6)';
@@ -185,26 +186,30 @@ function disegnaPergamena(x, y, lato, evidenziata) {
   ctx.strokeStyle = evidenziata ? '#d9a441' : '#7a5a2a';
   ctx.lineWidth = Math.max(1.5, lato * (evidenziata ? 0.09 : 0.05));
   ctx.beginPath();
-  ctx.roundRect(-lw / 2, -lh / 2, lw, lh, lato * 0.06);
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.stroke();
-  // rotoli alle estremità
-  ctx.fillStyle = '#c9b27f';
-  for (const sx of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(sx * lw / 2, 0, lato * 0.08, lh * 0.62, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-  }
-  // righe di scrittura
-  ctx.strokeStyle = '#8a6a3a';
-  ctx.lineWidth = Math.max(1, lato * 0.035);
-  for (let i = -1; i <= 1; i++) {
-    ctx.beginPath();
-    ctx.moveTo(-lw * 0.3, i * lh * 0.22);
-    ctx.lineTo(lw * (i === 1 ? 0.1 : 0.3), i * lh * 0.22);
-    ctx.stroke();
-  }
+  // penna inclinata: corpo scuro, pennino dorato verso il basso a sinistra
+  ctx.rotate(Math.PI / 4);
+  const l = r * 1.35, s = r * 0.2;
+  ctx.fillStyle = '#3b2a1a';
+  ctx.beginPath();
+  ctx.roundRect(-s, -l / 2, s * 2, l * 0.68, s * 0.6);
+  ctx.fill();
+  ctx.fillStyle = '#d9a441';
+  ctx.beginPath();
+  ctx.moveTo(-s, l * 0.18);
+  ctx.lineTo(s, l * 0.18);
+  ctx.lineTo(0, l / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#3b2a1a';
+  ctx.lineWidth = Math.max(1, lato * 0.03);
+  ctx.beginPath();
+  ctx.moveTo(0, l * 0.24);
+  ctx.lineTo(0, l * 0.44);
+  ctx.stroke();
   ctx.restore();
 }
 
