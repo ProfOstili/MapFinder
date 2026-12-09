@@ -2166,7 +2166,16 @@ function posizionaPergamene() {
 }
 
 const nomeNegozio = (id) => app.negozi?.negozi.find((x) => x.id === id)?.nome ?? id;
-const nomeOggetto = (o) => maiuscola(o.nome) + (o.variante ? ` (${o.variante})` : '');
+// Nome da mostrare: niente variante uguale al nome ("Ombra (ombra)"); le rune finiscono con "(runa)",
+// così si trovano cercando "runa". Gli ordini non hanno la categoria: si prende dal catalogo.
+function nomeOggetto(o) {
+  const cat = o.categoria ?? app.negozi?.oggetti.find((x) => x.id === (o.oggetto ?? o.id))?.categoria;
+  let nome = o.nome, v = o.variante;
+  const norm = (s) => s.toLowerCase().replace(/’/g, "'");
+  if (v && norm(v) === norm(nome)) v = null;
+  if (v && cat === 'rune' && norm(v).startsWith(norm(nome))) { nome = v; v = null; }
+  return maiuscola(nome) + (v ? ` (${v})` : '') + (cat === 'rune' ? ' (runa)' : '');
+}
 
 function inizioSettimana() {
   const t = tempo();
