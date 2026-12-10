@@ -184,7 +184,7 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
       "identificato": false, "preso": "2026-12-08" }
   ],
   "noteGM": { "livello1/A18": "Appunti del GM su quest'area" },
-  "porte": { "livello1": [{ "id": "…", "x": 31.5, "y": 19, "v": false, "aperta": false }] },
+  "porte": { "livello1": [{ "id": "…", "a": [30.5, 19], "b": [32.5, 19], "aperta": false }] },
   "iniziativa": { "round": 2, "corrente": "id…", "voci": [
     { "id": "…", "tipo": "pg", "nome": "Nome PG", "valore": 18 },
     { "id": "…", "tipo": "mostro", "base": "Mitflit", "nome": "Mitflit 2", "chiave": "b1-mitflit", "valore": 15, "svelato": false } ] },
@@ -200,8 +200,9 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
 ```
 
 `diario`, `autori` e `bottino` sono facoltativi: gli stati salvati prima restano validi.
-`porte` (`js/porte.js`): porte segnate dal master con lo strumento 🚪 Porte; (x, y) è il centro sul bordo
-tra due quadretti, `v` = verticale. La TV riceve nella scena solo quelle accanto a parti scoperte.
+`porte` (`js/porte.js`): porte segnate dal master con lo strumento 🚪 Porte, trascinando da un capo all'altro;
+`a` e `b` sono i capi in quadretti (a quarti). Le porte del primo formato (`x`, `y`, `v`) si convertono da sole.
+La TV riceve nella scena solo quelle accanto a parti scoperte.
 `iniziativa` (`js/iniziativa.js`) è lo scontro in corso: `corrente` è l'id di chi agisce (null = non iniziato,
 la TV non mostra nulla); i mostri con `svelato: false` arrivano alla TV come "???", senza i valori. Nel `bottino`
 `area` è la sezione dei testi (E23 anche per le aree E23a…E23e) e i nomi di `chi` sono quelli di `autori`.

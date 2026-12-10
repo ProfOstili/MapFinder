@@ -1,23 +1,43 @@
 // node test/porte.test.mjs
 import assert from 'node:assert/strict';
-import { agganciaPorta, clicPorta, assicuraPorte, porteVisibili } from '../js/porte.js';
+import { assicuraPorte, aggancia, nuovaPorta, trovaPorta, spostaPorta, spostaEstremo, togliPorta, porteVisibili } from '../js/porte.js';
 
-// La porta si aggancia al bordo di quadretto più vicino, con il verso giusto
-assert.deepEqual(agganciaPorta([5.1, 3.6]), { x: 5, y: 3.5, v: true });     // vicino alla linea verticale x=5
-assert.deepEqual(agganciaPorta([7.4, 2.95]), { x: 7.5, y: 3, v: false });   // vicino alla linea orizzontale y=3
+// Aggancio a quarti di quadretto: le porte delle mappe non stanno sempre sulle linee della griglia
+assert.deepEqual(aggancia([5.13, 3.6]), [5.25, 3.5]);
 
 {
   const s = {};
-  assert.equal(clicPorta(s, 'livello1', [5.1, 3.6]), 'aggiunta');
-  const porte = assicuraPorte(s, 'livello1');
-  assert.equal(porte.length, 1);
-  assert.equal(porte[0].aperta, false);
-  assert.equal(clicPorta(s, 'livello1', [5.0, 3.4]), 'aperta');            // clic sulla stessa porta: si apre
-  assert.equal(porte[0].aperta, true);
-  assert.equal(clicPorta(s, 'livello1', [4.95, 3.5]), 'chiusa');
-  assert.equal(clicPorta(s, 'livello1', [5, 3.5], { togli: true }), 'tolta');
-  assert.equal(assicuraPorte(s, 'livello1').length, 0);
-  assert.equal(clicPorta(s, 'livello1', [9, 9], { togli: true }), null);   // niente da togliere
+  // Porta larga due quadretti, tracciata un po' storta: viene raddrizzata in orizzontale
+  const p = nuovaPorta(s, 'm', [10.1, 7.55], [12.05, 7.6]);
+  assert.deepEqual([p.a, p.b], [[10, 7.5], [12, 7.5]]);
+  assert.equal(p.aperta, false);
+  assert.equal(nuovaPorta(s, 'm', [3, 3], [3.1, 3.05]), null);       // troppo corta: era un clic
+  // Verticale
+  const q = nuovaPorta(s, 'm', [20.5, 1], [20.4, 2.9]);
+  assert.deepEqual([q.a, q.b], [[20.5, 1], [20.5, 3]]);
+
+  // Trovarla: vicino al segmento; vicino a un capo dice quale
+  assert.equal(trovaPorta(s, 'm', [11, 7.7]).porta, p);
+  assert.equal(trovaPorta(s, 'm', [11, 7.7]).estremo, null);
+  assert.equal(trovaPorta(s, 'm', [12.1, 7.5]).estremo, 'b');
+  assert.equal(trovaPorta(s, 'm', [11, 9]), null);
+
+  // Spostarla tutta, allungarla da un capo
+  spostaPorta(p, [0.5, -0.27]);
+  assert.deepEqual([p.a, p.b], [[10.5, 7.25], [12.5, 7.25]]);
+  spostaEstremo(p, 'b', [13.1, 7.3]);
+  assert.deepEqual(p.b, [13, 7.25]);
+
+  togliPorta(s, 'm', p.id);
+  assert.equal(assicuraPorte(s, 'm').length, 1);
+}
+
+// Le porte segnate con il sistema di prima (x, y, v) si convertono da sole
+{
+  const s = { porte: { m: [{ id: 'x', x: 5, y: 3.5, v: true, aperta: true }, { id: 'y', x: 7.5, y: 3, v: false, aperta: false }] } };
+  const porte = assicuraPorte(s, 'm');
+  assert.deepEqual(porte.map((p) => [p.a, p.b, p.aperta]), [[[5, 3], [5, 4], true], [[7, 3], [8, 3], false]]);
+  assert.ok(!('x' in porte[0]));
 }
 
 // Sulla TV solo le porte accanto a una parte scoperta (aree rivelate o pennello)
@@ -26,37 +46,16 @@ assert.deepEqual(agganciaPorta([7.4, 2.95]), { x: 7.5, y: 3, v: false });   // v
     { id: 'A1', tipo: 'stanza', poligono: [[0, 0], [5, 0], [5, 5], [0, 5]] },
     { id: 'A2', tipo: 'stanza', poligono: [[5, 0], [10, 0], [10, 5], [5, 5]] },
   ] };
-  const porte = [{ id: 'p1', x: 5, y: 2.5, v: true, aperta: false },   // tra A1 e A2
-                 { id: 'p2', x: 7.5, y: 5, v: false, aperta: true },   // sotto A2
-                 { id: 'p3', x: 20.5, y: 20, v: false, aperta: false }];
+  const porte = [{ id: 'p1', a: [5, 2], b: [5, 3], aperta: false },
+                 { id: 'p2', a: [7, 5], b: [8, 5], aperta: true },
+                 { id: 'p3', a: [20, 20], b: [21, 20], aperta: false }];
   const sm = { rivelate: ['A1'], ultimoCambio: { A1: 1 }, tratti: [], seq: 1 };
   assert.deepEqual(porteVisibili(porte, def, sm).map((p) => p.id), ['p1']);
-  // Il pennello scopre la zona della terza porta, poi la ricopre
   sm.tratti.push({ m: 'r', r: 1.5, p: [[20.5, 19.5]], s: 2 });
   assert.deepEqual(porteVisibili(porte, def, sm).map((p) => p.id), ['p1', 'p3']);
   sm.tratti.push({ m: 'c', r: 3, p: [[20.5, 20]], s: 3 });
   assert.deepEqual(porteVisibili(porte, def, sm).map((p) => p.id), ['p1']);
-  // A1 nascosta di nuovo dopo il pennello: la porta p1 sparisce
   sm.rivelate = []; sm.ultimoCambio.A1 = 4;
   assert.deepEqual(porteVisibili(porte, def, sm).map((p) => p.id), []);
 }
 console.log('porte: ok');
-
-// Trovare, girare, spostare e togliere una porta
-import { trovaPorta, giraPorta, spostaPorta, togliPorta } from '../js/porte.js';
-{
-  const s = {};
-  clicPorta(s, 'm', [5.1, 3.6]);                                   // verticale in (5, 3.5)
-  const p = trovaPorta(s, 'm', [5.2, 3.4]);
-  assert.ok(p);
-  assert.equal(trovaPorta(s, 'm', [8, 8]), undefined);
-  giraPorta(p);                                                     // orizzontale, sempre sul bordo dei quadretti
-  assert.deepEqual([p.x, p.y, p.v], [5.5, 3, false]);
-  giraPorta(p);                                                     // e si torna com'era
-  assert.deepEqual([p.x, p.y, p.v], [5, 3.5, true]);
-  spostaPorta(p, [7.4, 2.95]);                                      // trascinata: si riaggancia con il verso giusto
-  assert.deepEqual([p.x, p.y, p.v], [7.5, 3, false]);
-  togliPorta(s, 'm', p.id);
-  assert.equal(assicuraPorte(s, 'm').length, 0);
-}
-console.log('porte (gira/sposta): ok');
