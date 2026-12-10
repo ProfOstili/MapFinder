@@ -758,6 +758,10 @@ function pannelloIniziativa(p) {
   if (ini.voci.length) comandi.append(h('button', { textContent: 'Fine scontro', title: "Svuota l'elenco e lo toglie dalla TV",
     onclick: () => { if (confirm('Chiudere lo scontro e svuotare l\'elenco?')) { finisci(app.stato); iniziativaCambiata(); } } }));
   sez.append(comandi);
+  const sotto = h('input', { type: 'checkbox', checked: !!ini.sottoOra,
+    onchange: (e) => { ini.sottoOra = e.target.checked; iniziativaCambiata(); } });
+  sez.append(h('label', { className: 'opzione-ini', title: "Sulla TV l'elenco dei turni va in alto a sinistra, sotto il riquadro con l'ora, invece che a destra" },
+    sotto, ' Sulla TV sotto il giorno e la notte'));
 
   // Aggiungi mostro: cerca tra i mostri dell'avventura oppure scrivi un nome libero
   const mostri = Object.entries(app.mostri?.mostri ?? {});

@@ -268,3 +268,4 @@ dialog a { color: var(--accento); }
 .iniziativa .valore-ini { width: 56px; text-align: center; }
 .iniziativa .link { background: none; border: none; padding: 0; text-align: left; text-decoration: underline dotted; cursor: pointer; font: inherit; }
 .iniziativa .svela { opacity: .45; } .iniziativa .svela.attivo { opacity: 1; }
+.iniziativa .opzione-ini { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0 6px; cursor: pointer; }

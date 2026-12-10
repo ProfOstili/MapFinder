@@ -124,10 +124,10 @@ function disegna(ora) {
     });
     ctx.setTransform(m);
   }
-  if (tempo?.mostra) disegnaFascia(w, h);
+  const fondoOra = tempo?.mostra ? disegnaFascia(w, h) : 0;
   const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
   if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
-  if (iniziativa) disegnaIniziativa(w, h);
+  if (iniziativa) disegnaIniziativa(w, h, fondoOra);
   if (negozio?.aperto) disegnaNegozio(w, h);
 
   if (scena.mostraCalibrazione) disegnaQuadratoProva(w, h);
@@ -355,17 +355,22 @@ function disegnaFascia(w, h) {
   ctx.font = `italic ${fs * 0.72}px Georgia, 'Times New Roman', serif`;
   ctx.fillText(sotto, x0 + pad, y0 + pad * 0.8 + fs * 1.3);
   ctx.restore();
+  return y0 + alt;   // dove finisce il riquadro: l'iniziativa può mettersi sotto
 }
 
 // Riquadro con la merce del negozio: una categoria, una pagina alla volta (il master la sceglie).
-// Colonna dei turni in alto a destra: chi agisce è evidenziato.
-function disegnaIniziativa(w, h) {
+// Colonna dei turni in alto a destra, o sotto il riquadro del giorno se il master lo sceglie (fondoOra: dove finisce
+// quel riquadro, 0 se non c'è). Chi agisce è evidenziato.
+function disegnaIniziativa(w, h, fondoOra = 0) {
   const dpr = window.devicePixelRatio || 1;
   const righe = iniziativa.righe ?? [];
-  const fs = Math.max(15 * dpr, Math.min(h / (righe.length * 1.6 + 5), 26 * dpr));
+  const spazio = h - (iniziativa.sottoOra ? fondoOra : 0);   // sotto il riquadro del giorno c'è meno posto
+  const fs = Math.max(12 * dpr, Math.min(spazio / (righe.length * 1.6 + 5), 26 * dpr));
   const larg = fs * 11, riga = fs * 1.55, pad = fs * 0.7;
   const alt = pad * 2 + fs * 1.6 + righe.length * riga;
-  const x0 = w - larg - fs * 0.8, y0 = fs * 0.8;
+  const margine = Math.max(15 * dpr, Math.min(h / 40, 26 * dpr)) * 0.8;   // lo stesso del riquadro del giorno
+  const x0 = iniziativa.sottoOra ? margine : w - larg - fs * 0.8;
+  const y0 = iniziativa.sottoOra ? (fondoOra || 0) + margine : fs * 0.8;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = 'rgba(20,16,10,.88)';

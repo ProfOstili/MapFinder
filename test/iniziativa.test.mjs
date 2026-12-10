@@ -60,7 +60,10 @@ assert.equal(modPercezione({ voci: [] }), 0);
   aggiungiPersonaggi(s, ['Seelah']);
   assert.equal(ordinati(s).at(-1).nome, 'Seelah');
 
+  s.iniziativa.sottoOra = true;
+  assert.equal(vistaTV(s).sottoOra, true);           // la TV sa dove mettere l'elenco
   finisci(s);
+  assert.equal(s.iniziativa.sottoOra, true);          // la scelta resta per lo scontro dopo
   assert.deepEqual(assicuraIniziativa(s).voci, []);
   assert.equal(vistaTV(s), null);
 }

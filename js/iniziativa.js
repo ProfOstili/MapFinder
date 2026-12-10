@@ -80,14 +80,14 @@ export function togli(stato, id) {
 }
 
 export function finisci(stato) {
-  stato.iniziativa = { voci: [], round: 1, corrente: null };
+  stato.iniziativa = { voci: [], round: 1, corrente: null, sottoOra: !!stato.iniziativa?.sottoOra };
 }
 
 // Quello che vedono i giocatori, o null se lo scontro non è iniziato.
 export function vistaTV(stato) {
   const ini = assicuraIniziativa(stato);
   if (!ini.corrente || !ini.voci.length) return null;
-  return { round: ini.round, righe: ordinati(stato).map((v) => ({
+  return { round: ini.round, sottoOra: !!ini.sottoOra, righe: ordinati(stato).map((v) => ({
     nome: v.tipo === 'mostro' && !v.svelato ? '???' : v.nome,
     tipo: v.tipo, corrente: v.id === ini.corrente,
   })) };
