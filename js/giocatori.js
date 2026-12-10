@@ -4,6 +4,7 @@ import './installa.js';
 
 import { CONFIG } from './config.js';
 import { immagineDaBlob } from './dati.js';
+import { disegnaPing } from './ping.js';
 import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato, PX_PER_QUADRETTO_NEBBIA } from './nebbia.js';
 import { pxPerQuadretto } from './calibrazione.js';
 import { centroide, tracciaPoligono } from './geometria.js';
@@ -26,6 +27,7 @@ let vistaAttuale = null, vistaPartenza = null, vistaArrivo = null, inizioMovimen
 let richiestaDisegno = false;
 let chiaveCartiglio = null, inizioCartiglio = 0;
 let tempo = null;         // fascia del giorno e buio dal master (orologio di gioco)
+let pings = [];           // punti indicati dal master (messaggio 'ping')
 let negozio = null;       // merce del negozio di Otari da mostrare (messaggio 'negozio')
 let telaBuio = null;      // aree all'aperto della mappa, da velare di notte
 
@@ -111,6 +113,16 @@ function disegna(ora) {
   }
   disegnaLuoghi(v, w, h);
   disegnaIconeNote(v, w, h);
+  if (pings.length) {
+    const m = ctx.getTransform();
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    pings = pings.filter((q) => {
+      const p = m.transformPoint(new DOMPoint(q.x, q.y));
+      return disegnaPing(ctx, p.x, p.y, ora - q.inizio, Math.max(30 * dpr, 1.6 * v.scala));
+    });
+    ctx.setTransform(m);
+  }
   if (tempo?.mostra) disegnaFascia(w, h);
   const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
   if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
@@ -119,7 +131,7 @@ function disegna(ora) {
   if (scena.mostraCalibrazione) disegnaQuadratoProva(w, h);
 
   const inMovimento = ora - inizioMovimento < DURATA_MOVIMENTO;
-  if (inMovimento || (nebbiaVecchia && td < 1) || (scena.cartiglio && tc < 1)) pianifica();
+  if (inMovimento || (nebbiaVecchia && td < 1) || (scena.cartiglio && tc < 1) || pings.length) pianifica();
 }
 
 // Luoghi (mappe di città) già mostrati dal master: bollino col numero e nome sopra.
@@ -478,6 +490,7 @@ canale.onmessage = (e) => {
   const m = e.data;
   if (m?.tipo === 'scena') ricevi(m);
   if (m?.tipo === 'tempo') { tempo = m.tempo; pianifica(); }
+  if (m?.tipo === 'ping' && m.mappa === scena?.def?.id) { pings.push({ x: m.x, y: m.y, inizio: performance.now() }); pianifica(); }
   if (m?.tipo === 'negozio') { negozio = m.negozio; pianifica(); }
   if (m?.tipo === 'chi-ce') inviaDimensioni();
 };

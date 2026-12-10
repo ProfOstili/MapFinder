@@ -23,6 +23,7 @@ import {
   assicuraDiario, noteArea, conteggiMappa, aggiungiNota, eliminaNota, ricordaAutore, rinominaAreaNelDiario,
   piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
 } from './diario.js';
+import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
 import { personaggi, usiPersonaggio, aggiungiPersonaggio, rinominaPersonaggio, togliPersonaggio } from './gruppo.js';
 import {
@@ -370,7 +371,29 @@ function disegna() {
   }
 
   if (modifica) app.editor.disegna(ctx, px);
+
+  // Ping in corso (anche la TV li mostra)
+  if (app.pings?.length) {
+    const ora = performance.now();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    app.pings = app.pings.filter((q) => disegnaPing(ctx, (q.x * s + ox) * dpr, (q.y * s + oy) * dpr, ora - q.inizio, Math.max(22 * dpr, 1.4 * s * dpr)));
+    if (app.pings.length) ridisegna();
+  }
 }
+
+// Indica un punto ai giocatori: cerchi che pulsano sulla TV e sulla mappa del master.
+function ping([x, y]) {
+  app.pings = [...(app.pings ?? []), { x, y, inizio: performance.now() }];
+  canale.postMessage({ tipo: 'ping', mappa: app.def.id, x, y });
+  armaPing(false);
+  ridisegna();
+}
+function armaPing(si) {
+  app.pingArmato = si;
+  $('ping').classList.toggle('attivo', si);
+  tela.style.cursor = si ? 'crosshair' : '';
+}
+$('ping').onclick = () => armaPing(!app.pingArmato);
 
 // Luogo di una mappa di città: bollino col numero e nome sopra (tenue se non ancora mostrato).
 function disegnaLuogo(c, a, x, y, px, vis) {
@@ -1077,6 +1100,7 @@ tela.addEventListener('pointerdown', (e) => {
   const p = aMappa(e);
   const base = { x: e.clientX, y: e.clientY, ox: app.vista.ox, oy: app.vista.oy, mosso: false };
   if (e.button === 1 || e.button === 2) { trascina = { tipo: 'pan', ...base }; return; }
+  if (e.button === 0 && (e.altKey || app.pingArmato)) { e.preventDefault(); ping(p); trascina = null; return; }
 
   if (app.modo === 'modifica') {
     if (app.editor.premi(p, e)) { trascina = { tipo: 'editor', ...base }; return; }
@@ -1222,6 +1246,8 @@ addEventListener('keydown', (e) => {
   if (e.key === '+' || e.key === '=') { impostaZoom(app.calibrazione.correzione * 1.1); return; }
   if (e.key === '-' || e.key === '_') { impostaZoom(app.calibrazione.correzione / 1.1); return; }
   if (e.key === '0') { impostaZoom(1); return; }
+  if ((e.key === 'p' || e.key === 'P') && app.def && app.modo !== 'modifica') { armaPing(!app.pingArmato); return; }
+  if (e.key === 'Escape' && app.pingArmato) { armaPing(false); return; }
   if (e.key === ' ' && app.stato && app.modo !== 'modifica') { e.preventDefault(); avviaTempo(!orologio.via); return; }
   const modi = { 1: 'rivela', 2: 'pennello-r', 3: 'pennello-c', 4: 'modifica' };
   if (modi[e.key]) { impostaModo(modi[e.key]); return; }

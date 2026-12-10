@@ -21,6 +21,7 @@ const FILE = [
   'js/gruppo.js',
   'js/negozio.js',
   'js/schede.js',
+  'js/ping.js',
   'js/geometria.js',
   'js/giocatori.js',
   'js/immagine.js',
