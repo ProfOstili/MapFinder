@@ -184,6 +184,9 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
       "identificato": false, "preso": "2026-12-08" }
   ],
   "noteGM": { "livello1/A18": "Appunti del GM su quest'area" },
+  "iniziativa": { "round": 2, "corrente": "id…", "voci": [
+    { "id": "…", "tipo": "pg", "nome": "Nome PG", "valore": 18 },
+    { "id": "…", "tipo": "mostro", "base": "Mitflit", "nome": "Mitflit 2", "chiave": "b1-mitflit", "valore": 15, "svelato": false } ] },
   "tempo": { "dataIniziale": "4721-04-01", "minuti": 1965.5, "velocita": 5, "mostraSuTV": true },
   "negozio": {
     "settimana": 2779, "limiteOrdini": 10,
@@ -195,7 +198,9 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
 }
 ```
 
-`diario`, `autori` e `bottino` sono facoltativi: gli stati salvati prima restano validi. Nel `bottino`
+`diario`, `autori` e `bottino` sono facoltativi: gli stati salvati prima restano validi.
+`iniziativa` (`js/iniziativa.js`) è lo scontro in corso: `corrente` è l'id di chi agisce (null = non iniziato,
+la TV non mostra nulla); i mostri con `svelato: false` arrivano alla TV come "???", senza i valori. Nel `bottino`
 `area` è la sezione dei testi (E23 anche per le aree E23a…E23e) e i nomi di `chi` sono quelli di `autori`.
 `autori` è anche l'elenco dei personaggi del gruppo, gestito da ☰ → Personaggi del gruppo (`js/gruppo.js`):
 rinominare un personaggio aggiorna `diario[].autore`, `bottino[].chi` e `negozio.ordini[].chi`.

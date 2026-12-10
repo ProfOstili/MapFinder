@@ -25,6 +25,8 @@ import {
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
+import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
+  modPercezione, finisci } from './iniziativa.js';
 import { personaggi, usiPersonaggio, aggiungiPersonaggio, rinominaPersonaggio, togliPersonaggio } from './gruppo.js';
 import {
   assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, formattaMo, percentualeVendita, vendi, aggiungiManuale,
@@ -64,7 +66,7 @@ const app = {
   mostriDa: null,           // cartella da cui sono state lette
   oggetti: null,            // schede degli oggetti del tesoro (oggetti.json), se ci sono
   negozi: null,             // catalogo dei negozi di Otari (negozi.json), se c'è
-  scheda: 'aree',           // pannello laterale: 'aree' | 'diario' | 'livello' | 'bottino'
+  scheda: 'aree',           // pannello laterale: 'aree' | 'diario' | 'livello' | 'bottino' | 'iniziativa'
   areaNote: null,           // id dell'area di cui il pannello mostra le note
   cartiglio: null,          // id dell'area le cui note sono mostrate sulla TV
   bozzaNota: { testo: '', autore: AUTORE_PREDEFINITO, data: '' },
@@ -160,7 +162,7 @@ function datiCartiglio() {
 
 canale.onmessage = (e) => {
   const m = e.data;
-  if (m?.tipo === 'ciao') { inviaScena(true); inviaNegozio(); }
+  if (m?.tipo === 'ciao') { inviaScena(true); inviaNegozio(); inviaIniziativa(); }
   if (m?.tipo === 'dimensioni') {
     const g = app.giocatori;
     const nuovo = !g || g.larghezza !== m.larghezza || g.altezza !== m.altezza || g.dpr !== m.dpr
@@ -452,11 +454,14 @@ function aggiornaPannello() {
   if (app.descrizioni?.intro) elenco.push(['livello', '📖 Livello']);
   const presi = assicuraBottino(app.stato).length;
   if (app.oggetti || presi) elenco.push(['bottino', `💰 ${presi}`]);
+  elenco.push(['iniziativa', '⚔️']);
+  inviaIniziativa();
   for (const [id, testo] of elenco) {
     schede.append(h('button', {
       textContent: testo,
       className: app.scheda === id && !app.areaNote ? 'attivo' : '',
-      title: id === 'bottino' ? 'Bottino del gruppo: chi porta cosa, oggetti da identificare e da trovare' : undefined,
+      title: id === 'bottino' ? 'Bottino del gruppo: chi porta cosa, oggetti da identificare e da trovare'
+        : id === 'iniziativa' ? 'Iniziativa: ordine dei turni dello scontro' : undefined,
       onclick: () => { app.scheda = id; app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); },
     }));
   }
@@ -468,6 +473,7 @@ function aggiornaPannello() {
   else if (app.scheda === 'diario') pannelloDiario(p);
   else if (app.scheda === 'livello' && app.descrizioni?.intro) pannelloLivello(p);
   else if (app.scheda === 'bottino') pannelloBottino(p);
+  else if (app.scheda === 'iniziativa') pannelloIniziativa(p);
   else pannelloAree(p);
   p.scrollTop = scroll;
 }
@@ -724,6 +730,74 @@ function tesoroStanza(desc, sezione) {
 }
 
 // Scheda "💰": oggetti presi divisi per chi li porta, poi quelli ancora da trovare in questa mappa.
+// ---------------------------------------------------------------- iniziativa
+
+function inviaIniziativa() {
+  canale.postMessage({ tipo: 'iniziativa', iniziativa: app.stato ? vistaTV(app.stato) : null });
+}
+
+function iniziativaCambiata() {
+  app.salvataggio.segnaModifica();
+  aggiornaPannello();
+}
+
+function pannelloIniziativa(p) {
+  const ini = assicuraIniziativa(app.stato);
+  const inCorso = !!ini.corrente;
+  const sez = h('div', { className: 'sezione iniziativa' }, h('h3', { textContent: inCorso ? `Iniziativa · round ${ini.round}` : 'Iniziativa' }));
+
+  // Comandi dello scontro
+  const comandi = h('div', { className: 'comandi-iniziativa' });
+  const pg = personaggi(app.stato);
+  comandi.append(h('button', { textContent: '＋ Personaggi', disabled: !pg.length,
+    title: pg.length ? 'Aggiunge tutti i personaggi del gruppo: poi scrivi il loro tiro' : 'Nessun personaggio: aggiungili da ☰ → Personaggi del gruppo',
+    onclick: () => { aggiungiPersonaggi(app.stato, pg); iniziativaCambiata(); } }));
+  if (!inCorso) comandi.append(h('button', { textContent: '▶ Inizia', className: 'primario', disabled: !ini.voci.length,
+    title: 'Comincia dal primo in ordine e mostra i turni sulla TV', onclick: () => { inizia(app.stato); iniziativaCambiata(); } }));
+  else comandi.append(h('button', { textContent: 'Turno successivo ⏭', className: 'primario', onclick: () => { avanti(app.stato); iniziativaCambiata(); } }));
+  if (ini.voci.length) comandi.append(h('button', { textContent: 'Fine scontro', title: "Svuota l'elenco e lo toglie dalla TV",
+    onclick: () => { if (confirm('Chiudere lo scontro e svuotare l\'elenco?')) { finisci(app.stato); iniziativaCambiata(); } } }));
+  sez.append(comandi);
+
+  // Aggiungi mostro: cerca tra i mostri dell'avventura oppure scrivi un nome libero
+  const mostri = Object.entries(app.mostri?.mostri ?? {});
+  const lista = h('datalist', { id: 'listaMostriIni' }, ...mostri.map(([, m]) => h('option', { value: m.nome, label: m.grado })));
+  const nome = h('input', { type: 'text', placeholder: 'Mostro (cerca o scrivi)…', autocomplete: 'off' });
+  nome.setAttribute('list', 'listaMostriIni');
+  const quanti = h('input', { type: 'number', min: 1, max: 20, value: 1, title: 'Quanti' });
+  const aggiungi = () => {
+    const testo = nome.value.trim();
+    if (!testo) { nome.focus(); return; }
+    const trovato = mostri.find(([, m]) => m.nome.toLowerCase() === testo.toLowerCase());
+    const mostro = trovato ? { nome: trovato[1].nome, chiave: trovato[0], perc: modPercezione(trovato[1]) } : { nome: testo };
+    aggiungiMostri(app.stato, mostro, Math.max(1, Math.min(20, Number(quanti.value) || 1)));
+    iniziativaCambiata();
+  };
+  nome.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); aggiungi(); } };
+  sez.append(h('div', { className: 'aggiungi-mostro' }, lista, nome, quanti,
+    h('button', { textContent: '＋ Mostro', title: "Tira d20 + Percezione (correggi il valore se c'è da usare Furtività o altro)", onclick: aggiungi })));
+
+  if (!ini.voci.length) sez.append(h('p', { className: 'nota', textContent: 'Aggiungi i personaggi e i mostri. I mostri restano "???" sulla TV finché non premi 👁.' }));
+
+  for (const v of ordinati(app.stato)) {
+    const mostro = v.tipo === 'mostro';
+    const valore = h('input', { type: 'number', className: 'valore-ini', value: v.valore ?? '', placeholder: '–', title: 'Iniziativa',
+      onchange: (e) => { imposta(app.stato, v.id, { valore: e.target.value === '' ? null : Number(e.target.value) }); iniziativaCambiata(); } });
+    const scheda = mostro && v.chiave && app.mostri?.mostri?.[v.chiave];
+    const etichetta = scheda
+      ? h('button', { className: 'link', textContent: v.nome, title: 'Statistiche', onclick: () => apriMostro({ nome: v.nome, rif: [v.chiave] }) })
+      : h('span', { textContent: v.nome });
+    sez.append(h('div', { className: 'riga-ini' + (v.id === ini.corrente ? ' corrente' : '') + (mostro ? ' mostro' : '') },
+      h('span', { className: 'turno', textContent: v.id === ini.corrente ? '▶' : '' }),
+      valore, etichetta,
+      mostro ? h('button', { className: 'svela' + (v.svelato ? ' attivo' : ''), textContent: '👁',
+        title: v.svelato ? 'I giocatori vedono il nome: clic per tornare a "???"' : 'I giocatori vedono "???": clic per svelare il nome',
+        onclick: () => { imposta(app.stato, v.id, { svelato: !v.svelato }); iniziativaCambiata(); } }) : h('span'),
+      h('button', { className: 'togli', textContent: '✕', title: "Togli dall'iniziativa", onclick: () => { togli(app.stato, v.id); iniziativaCambiata(); } })));
+  }
+  p.append(sez);
+}
+
 function pannelloBottino(p) {
   const bottino = assicuraBottino(app.stato);
   const sez = h('div', { className: 'sezione bottino' }, h('h3', { textContent: 'Bottino del gruppo' },

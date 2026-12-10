@@ -256,3 +256,15 @@ dialog a { color: var(--accento); }
 #listaGruppo .personaggio .usi { font-size: 12px; color: var(--tenue); white-space: nowrap; }
 #dlgGruppo .nuovo-personaggio input { flex: 1; }
 #comandiTempo { margin-left: auto; }
+
+/* Iniziativa */
+.iniziativa .comandi-iniziativa, .iniziativa .aggiungi-mostro { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.iniziativa .aggiungi-mostro input[type=text] { flex: 1; min-width: 140px; }
+.iniziativa .aggiungi-mostro input[type=number] { width: 52px; }
+.iniziativa .riga-ini { display: grid; grid-template-columns: 16px 56px 1fr auto auto; gap: 6px; align-items: center; padding: 3px 4px; border-radius: 4px; }
+.iniziativa .riga-ini.corrente { background: rgba(217,164,65,.22); outline: 1px solid var(--accento); }
+.iniziativa .riga-ini.mostro > span:nth-child(3), .iniziativa .riga-ini.mostro > .link { color: #f0a29b; }
+.iniziativa .riga-ini .turno { color: var(--accento); font-weight: bold; }
+.iniziativa .valore-ini { width: 56px; text-align: center; }
+.iniziativa .link { background: none; border: none; padding: 0; text-align: left; text-decoration: underline dotted; cursor: pointer; font: inherit; }
+.iniziativa .svela { opacity: .45; } .iniziativa .svela.attivo { opacity: 1; }

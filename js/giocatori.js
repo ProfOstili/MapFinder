@@ -28,6 +28,7 @@ let richiestaDisegno = false;
 let chiaveCartiglio = null, inizioCartiglio = 0;
 let tempo = null;         // fascia del giorno e buio dal master (orologio di gioco)
 let pings = [];           // punti indicati dal master (messaggio 'ping')
+let iniziativa = null;     // ordine dei turni (messaggio 'iniziativa'): i mostri non svelati arrivano già come "???"
 let negozio = null;       // merce del negozio di Otari da mostrare (messaggio 'negozio')
 let telaBuio = null;      // aree all'aperto della mappa, da velare di notte
 
@@ -126,6 +127,7 @@ function disegna(ora) {
   if (tempo?.mostra) disegnaFascia(w, h);
   const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
   if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
+  if (iniziativa) disegnaIniziativa(w, h);
   if (negozio?.aperto) disegnaNegozio(w, h);
 
   if (scena.mostraCalibrazione) disegnaQuadratoProva(w, h);
@@ -356,6 +358,40 @@ function disegnaFascia(w, h) {
 }
 
 // Riquadro con la merce del negozio: una categoria, una pagina alla volta (il master la sceglie).
+// Colonna dei turni in alto a destra: chi agisce è evidenziato.
+function disegnaIniziativa(w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  const righe = iniziativa.righe ?? [];
+  const fs = Math.max(15 * dpr, Math.min(h / (righe.length * 1.6 + 5), 26 * dpr));
+  const larg = fs * 11, riga = fs * 1.55, pad = fs * 0.7;
+  const alt = pad * 2 + fs * 1.6 + righe.length * riga;
+  const x0 = w - larg - fs * 0.8, y0 = fs * 0.8;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgba(20,16,10,.88)';
+  ctx.strokeStyle = 'rgba(217,164,65,.9)';
+  ctx.lineWidth = Math.max(2, fs * 0.08);
+  ctx.beginPath(); ctx.roundRect(x0, y0, larg, alt, fs * 0.5); ctx.fill(); ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f3e3bf';
+  ctx.font = `bold ${fs * 1.05}px Georgia, 'Times New Roman', serif`;
+  ctx.fillText(`⚔️ Round ${iniziativa.round}`, x0 + pad, y0 + pad + fs * 0.6);
+  let y = y0 + pad + fs * 1.6;
+  righe.forEach((r, i) => {
+    const cy = y + riga / 2;
+    if (r.corrente) {
+      ctx.fillStyle = 'rgba(217,164,65,.9)';
+      ctx.beginPath(); ctx.roundRect(x0 + pad * 0.4, y + riga * 0.08, larg - pad * 0.8, riga * 0.84, fs * 0.3); ctx.fill();
+    }
+    ctx.fillStyle = r.corrente ? '#1a1206' : r.tipo === 'mostro' ? '#f0a29b' : '#f3e3bf';
+    ctx.font = `${r.corrente ? 'bold ' : ''}${fs}px Georgia, 'Times New Roman', serif`;
+    ctx.fillText(`${i + 1}. ${r.nome}`, x0 + pad, cy, larg - pad * 2);
+    y += riga;
+  });
+  ctx.restore();
+}
+
 function disegnaNegozio(w, h) {
   const dpr = window.devicePixelRatio || 1;
   const fs = Math.max(16 * dpr, Math.min(h / 34, 30 * dpr));
@@ -491,6 +527,7 @@ canale.onmessage = (e) => {
   if (m?.tipo === 'scena') ricevi(m);
   if (m?.tipo === 'tempo') { tempo = m.tempo; pianifica(); }
   if (m?.tipo === 'ping' && m.mappa === scena?.def?.id) { pings.push({ x: m.x, y: m.y, inizio: performance.now() }); pianifica(); }
+  if (m?.tipo === 'iniziativa') { iniziativa = m.iniziativa; pianifica(); }
   if (m?.tipo === 'negozio') { negozio = m.negozio; pianifica(); }
   if (m?.tipo === 'chi-ce') inviaDimensioni();
 };
