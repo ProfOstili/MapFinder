@@ -269,3 +269,9 @@ dialog a { color: var(--accento); }
 .iniziativa .link { background: none; border: none; padding: 0; text-align: left; text-decoration: underline dotted; cursor: pointer; font: inherit; }
 .iniziativa .svela { opacity: .45; } .iniziativa .svela.attivo { opacity: 1; }
 .iniziativa .opzione-ini { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 2px 0 6px; cursor: pointer; }
+.ricordare .cosa-dire { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--accento); background: rgba(217,164,65,.08); border-radius: 4px; }
+.ricordare .cosa-dire:empty { display: none; }
+.ricordare .cosa-dire p { margin: 4px 0; }
+.ricordare .cosa-dire ul { margin: 2px 0 6px; padding-left: 20px; }
+.ricordare .cosa-dire li { margin: 2px 0; }
+.ricordare .titoletto-dire { font-weight: bold; font-size: 13px; color: var(--accento); margin-top: 4px; }

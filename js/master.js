@@ -25,6 +25,7 @@ import {
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
+import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
   modPercezione, finisci } from './iniziativa.js';
 import { personaggi, usiPersonaggio, aggiungiPersonaggio, rinominaPersonaggio, togliPersonaggio } from './gruppo.js';
@@ -569,7 +570,8 @@ function vociOggetti(s, sezione) {
 const maiuscola = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
 // Prova di un tiro contro una CD con i quattro gradi di successo. esiti: testi "Successo …", "Fallimento …".
-function rigaTiro(cd, esiti, mancante) {
+// onGrado (facoltativo) riceve il grado 0–3, o null se il tiro è vuoto.
+function rigaTiro(cd, esiti, mancante, onGrado) {
   const esito = h('div', { className: 'esito' });
   const tiro = h('input', { type: 'number', placeholder: 'tiro', title: 'Risultato della prova (dado + modificatore)' });
   const naturale = h('select', { title: 'Risultato del dado' },
@@ -579,7 +581,7 @@ function rigaTiro(cd, esiti, mancante) {
   const trova = (g) => (esiti ?? []).find((t) => t.startsWith(nomi[g] + ' ') && !t.startsWith(nomi[g] + ' Critico'));
   const calcola = () => {
     const n = Number(tiro.value);
-    if (tiro.value === '') { esito.replaceChildren(); return; }
+    if (tiro.value === '') { esito.replaceChildren(); onGrado?.(null); return; }
     let grado = n >= cd + 10 ? 3 : n >= cd ? 2 : n <= cd - 10 ? 0 : 1;
     if (naturale.value === '20') grado = Math.min(3, grado + 1);
     if (naturale.value === '1') grado = Math.max(0, grado - 1);
@@ -587,6 +589,7 @@ function rigaTiro(cd, esiti, mancante) {
     esito.className = `esito esito-${grado}`;
     esito.replaceChildren(h('b', { textContent: nomi[grado] }), ' ',
       regola ? regola.slice(nomi[grado].length + 1) : mancante(grado, trova));
+    onGrado?.(grado);
   };
   tiro.oninput = calcola;
   naturale.onchange = calcola;
@@ -931,7 +934,24 @@ function ricordareConoscenze(scheda, voci, livello, regole) {
       ` livello ${livello}${rarita ? ` (${rarita[0].toLowerCase()} +${rarita[1]})` : ''}`
       + (abilita.length ? ` · ${abilita.join(', ')}` : '') + ' · oppure una Sapienza adatta'),
   );
-  box.append(...rigaTiro(cd, regole.esiti, () => 'Non ricorda nulla di utile (nessuna informazione).'));
+  // Cosa dire ai giocatori, preso dalla scheda (Manuale di gioco pag. 507)
+  const scheda0 = voci[0];
+  const info = infoRicordare(scheda0), note = info.filter((i) => i.tipo === 'nota'), menoNote = info.filter((i) => i.tipo === 'meno nota');
+  const consiglio = h('div', { className: 'cosa-dire' });
+  const elenco = (titolo, righe) => [h('div', { className: 'titoletto-dire', textContent: titolo }),
+    h('ul', {}, ...righe.map((t) => h('li', { textContent: t })))];
+  const mostraConsiglio = (g) => {
+    consiglio.replaceChildren();
+    if (g == null) return;
+    consiglio.append(h('b', { textContent: '🗣 Cosa dire ai giocatori' }));
+    if (g === 3) consiglio.append(h('p', { textContent: 'Una caratteristica nota e una meno conosciuta (scegline una per elenco).' }),
+      ...elenco('Più note', note.map((i) => i.testo)), ...elenco('Meno conosciute', menoNote.map((i) => i.testo)));
+    else if (g === 2) consiglio.append(h('p', { textContent: 'Una caratteristica nota: scegline una.' }), ...elenco('Più note', note.map((i) => i.testo)));
+    else if (g === 1) consiglio.append(h('p', { textContent: 'Non ricorda nulla di utile: non dire niente sul mostro.' }));
+    else consiglio.append(h('p', { textContent: 'Digli una cosa sbagliata, come se fosse vera. Per esempio:' }),
+      h('ul', {}, ...falsitaRicordare(scheda0).map((t) => h('li', { textContent: t }))));
+  };
+  box.append(...rigaTiro(cd, regole.esiti, () => 'Non ricorda nulla di utile (nessuna informazione).', mostraConsiglio), consiglio);
   if (regole.identificare) box.append(h('p', { className: 'nota', textContent: regole.identificare }));
   if (regole.fonteRicordare) box.append(h('div', { className: 'fonte', textContent: regole.fonteRicordare }));
   return box;
