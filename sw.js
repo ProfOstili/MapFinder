@@ -24,6 +24,7 @@ const FILE = [
   'js/ping.js',
   'js/iniziativa.js',
   'js/ricordare.js',
+  'js/porte.js',
   'js/geometria.js',
   'js/giocatori.js',
   'js/immagine.js',

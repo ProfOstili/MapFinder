@@ -25,6 +25,7 @@ import {
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
+import { assicuraPorte, clicPorta, porteVisibili, disegnaPorta } from './porte.js';
 import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
   modPercezione, finisci } from './iniziativa.js';
@@ -145,6 +146,7 @@ function inviaScena(istantaneo = false) {
     calibrazione: app.calibrazione, panoramica: app.panoramica, mostraCalibrazione: app.mostraCalibrazione, istantaneo,
     note: conteggiMappa(app.stato, app.def.id), cartiglio: datiCartiglio(), immagine: app.immagine?.blob ?? null,
     tempo: datiTV(assicuraTempo(app.stato)),
+    porte: porteVisibili(assicuraPorte(app.stato, app.def.id), app.def, statoMappa()),
   });
   if (istantaneo) { canale.postMessage(messaggio()); return; }
   if (invioPianificato) return;
@@ -273,6 +275,9 @@ function disegna() {
     ctx.stroke();
   }
   ctx.setLineDash([]);
+  // Porte segnate: sempre visibili al master, evidenziate mentre si usa lo strumento Porte
+  if (!modifica) for (const porta of assicuraPorte(app.stato, app.def.id)) disegnaPorta(ctx, porta, { alone: app.modo === 'porte' ? 0.4 * s * dpr : 0 });
+
   const aperta = app.areaNote && app.def.aree.find((a) => a.id === app.areaNote);
   if (aperta && !modifica) {
     tracciaPoligono(ctx, aperta.poligono);
@@ -1205,6 +1210,12 @@ tela.addEventListener('pointerdown', (e) => {
     trascina = { tipo: 'pan', ...base };
     return;
   }
+  if (app.modo === 'porte') {
+    const esito = clicPorta(app.stato, app.def.id, p, { togli: e.shiftKey });
+    if (esito) { statoCambiato({ nebbia: false }); avviso({ aggiunta: 'Porta segnata', aperta: 'Porta aperta', chiusa: 'Porta chiusa', tolta: 'Porta tolta' }[esito]); }
+    trascina = null;
+    return;
+  }
   if (app.modo.startsWith('pennello')) {
     nuovoTratto(statoMappa(), app.modo === 'pennello-r' ? 'r' : 'c', app.raggio, arrotonda(p));
     trascina = { tipo: 'pennello', ...base };
@@ -1313,7 +1324,7 @@ tela.addEventListener('wheel', (e) => {
 
 function aggiornaCursore(p) {
   let c = 'default';
-  if (app.modo.startsWith('pennello')) c = 'crosshair';
+  if (app.modo.startsWith('pennello') || app.modo === 'porte') c = 'crosshair';
   else if (app.modo === 'modifica') c = app.editor.cursore(p);
   else if (collegamentoSotto(p) || areaSotto(p)) c = 'pointer';
   if (app.modo === 'rivela' && puntoInPoligono(p, poligonoTV()) && !collegamentoSotto(p)) c = 'move';
@@ -1324,6 +1335,7 @@ const AIUTI = {
   rivela: 'Clic su un\'area: rivela/nascondi · Doppio clic: centra la TV · Trascina il riquadro TV per spostarlo · Frecce: sposta la TV · + / −: zoom TV (0 = scala reale) · Rotella: zoom mappa · Tasto destro: sposta la mappa',
   'pennello-r': 'Trascina per rivelare a mano · Rotella: zoom · Tasto destro: sposta la mappa',
   'pennello-c': 'Trascina per ricoprire col buio · Rotella: zoom · Tasto destro: sposta la mappa',
+  porte: 'Clic su una porta della mappa: la segni · Clic su una porta segnata: aperta/chiusa · Maiusc+clic: toglila · Rotella: zoom · Tasto destro: sposta la mappa',
   modifica: 'Clic: seleziona area · Trascina i vertici · Doppio clic su un lato: nuovo vertice · Maiusc+clic su un vertice: eliminalo · Alt+trascina: sposta l\'area · Trascina il ✚: sposta l\'etichetta',
 };
 
@@ -1347,7 +1359,7 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'p' || e.key === 'P') && app.def && app.modo !== 'modifica') { armaPing(!app.pingArmato); return; }
   if (e.key === 'Escape' && app.pingArmato) { armaPing(false); return; }
   if (e.key === ' ' && app.stato && app.modo !== 'modifica') { e.preventDefault(); avviaTempo(!orologio.via); return; }
-  const modi = { 1: 'rivela', 2: 'pennello-r', 3: 'pennello-c', 4: 'modifica' };
+  const modi = { 1: 'rivela', 2: 'pennello-r', 3: 'pennello-c', 4: 'modifica', 5: 'porte' };
   if (modi[e.key]) { impostaModo(modi[e.key]); return; }
   const frecce = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (frecce[e.key] && app.def && app.modo !== 'modifica') {
@@ -1861,6 +1873,7 @@ $('fileImporta').onchange = async (e) => {
 $('mnuReset').onclick = () => {
   if (!confirm(`Riportare "${app.mappa.nome}" allo stato iniziale? Tutte le aree esplorate torneranno buie.`)) return;
   app.stato.mappe[app.def.id] = statoInizialeMappa(app.def);
+  for (const porta of assicuraPorte(app.stato, app.def.id)) porta.aperta = false;   // le porte restano segnate, ma chiuse
   $('dlgMenu').close();
   statoCambiato();
   inviaScena(true);

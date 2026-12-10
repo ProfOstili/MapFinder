@@ -5,6 +5,7 @@ import './installa.js';
 import { CONFIG } from './config.js';
 import { immagineDaBlob } from './dati.js';
 import { disegnaPing } from './ping.js';
+import { disegnaPorta } from './porte.js';
 import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato, PX_PER_QUADRETTO_NEBBIA } from './nebbia.js';
 import { pxPerQuadretto } from './calibrazione.js';
 import { centroide, tracciaPoligono } from './geometria.js';
@@ -112,6 +113,8 @@ function disegna(ora) {
     ctx.drawImage(nebbiaVecchia, 0, 0, colonne, righe);
     ctx.globalAlpha = 1;
   }
+  // Porte segnate dal master (solo quelle accanto a parti scoperte): più visibili del disegno della mappa
+  for (const porta of scena.porte ?? []) disegnaPorta(ctx, porta, { alone: Math.max(6, 0.35 * v.scala) });
   disegnaLuoghi(v, w, h);
   disegnaIconeNote(v, w, h);
   if (pings.length) {
