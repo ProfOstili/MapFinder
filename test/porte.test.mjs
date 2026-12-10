@@ -41,3 +41,22 @@ assert.deepEqual(agganciaPorta([7.4, 2.95]), { x: 7.5, y: 3, v: false });   // v
   assert.deepEqual(porteVisibili(porte, def, sm).map((p) => p.id), []);
 }
 console.log('porte: ok');
+
+// Trovare, girare, spostare e togliere una porta
+import { trovaPorta, giraPorta, spostaPorta, togliPorta } from '../js/porte.js';
+{
+  const s = {};
+  clicPorta(s, 'm', [5.1, 3.6]);                                   // verticale in (5, 3.5)
+  const p = trovaPorta(s, 'm', [5.2, 3.4]);
+  assert.ok(p);
+  assert.equal(trovaPorta(s, 'm', [8, 8]), undefined);
+  giraPorta(p);                                                     // orizzontale, sempre sul bordo dei quadretti
+  assert.deepEqual([p.x, p.y, p.v], [5.5, 3, false]);
+  giraPorta(p);                                                     // e si torna com'era
+  assert.deepEqual([p.x, p.y, p.v], [5, 3.5, true]);
+  spostaPorta(p, [7.4, 2.95]);                                      // trascinata: si riaggancia con il verso giusto
+  assert.deepEqual([p.x, p.y, p.v], [7.5, 3, false]);
+  togliPorta(s, 'm', p.id);
+  assert.equal(assicuraPorte(s, 'm').length, 0);
+}
+console.log('porte (gira/sposta): ok');

@@ -275,3 +275,6 @@ dialog a { color: var(--accento); }
 .ricordare .cosa-dire ul { margin: 2px 0 6px; padding-left: 20px; }
 .ricordare .cosa-dire li { margin: 2px 0; }
 .ricordare .titoletto-dire { font-weight: bold; font-size: 13px; color: var(--accento); margin-top: 4px; }
+/* Menu di una porta segnata (strumento Porte) */
+#menuPorta { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #1d1f24; border: 1px solid var(--accento); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+#menuPorta button { text-align: left; white-space: nowrap; }

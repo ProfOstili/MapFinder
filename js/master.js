@@ -25,7 +25,7 @@ import {
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
-import { assicuraPorte, clicPorta, porteVisibili, disegnaPorta } from './porte.js';
+import { assicuraPorte, clicPorta, porteVisibili, disegnaPorta, trovaPorta, giraPorta, spostaPorta, togliPorta } from './porte.js';
 import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
   modPercezione, finisci } from './iniziativa.js';
@@ -1211,9 +1211,12 @@ tela.addEventListener('pointerdown', (e) => {
     return;
   }
   if (app.modo === 'porte') {
-    const esito = clicPorta(app.stato, app.def.id, p, { togli: e.shiftKey });
-    if (esito) { statoCambiato({ nebbia: false }); avviso({ aggiunta: 'Porta segnata', aperta: 'Porta aperta', chiusa: 'Porta chiusa', tolta: 'Porta tolta' }[esito]); }
-    trascina = null;
+    chiudiMenuPorta();
+    const porta = trovaPorta(app.stato, app.def.id, p);
+    // Sulla porta: trascinala per spostarla, oppure clic per il menu (apri/chiudi, gira, togli)
+    if (porta && !e.shiftKey) { trascina = { tipo: 'porta', porta, ...base }; return; }
+    // Altrove: clic secco = nuova porta (Maiusc+clic su una porta: toglila); trascinando si sposta la mappa
+    trascina = { tipo: 'nuovaPorta', togli: e.shiftKey, ...base };
     return;
   }
   if (app.modo.startsWith('pennello')) {
@@ -1245,6 +1248,7 @@ tela.addEventListener('pointermove', (e) => {
   const dx = e.clientX - trascina.x, dy = e.clientY - trascina.y;
   if (Math.hypot(dx, dy) > 4) trascina.mosso = true;
   switch (trascina.tipo) {
+    case 'nuovaPorta':
     case 'clic':
       if (trascina.mosso) trascina.tipo = 'pan';
       else break;
@@ -1273,6 +1277,9 @@ tela.addEventListener('pointermove', (e) => {
     case 'editor':
       app.editor.trascina(p, e);
       break;
+    case 'porta':
+      if (trascina.mosso) { spostaPorta(trascina.porta, p); statoCambiato({ nebbia: false, salva: false }); }
+      break;
   }
 });
 
@@ -1284,6 +1291,11 @@ tela.addEventListener('pointerup', (e) => {
   if (t.tipo === 'tv' && t.mosso) app.salvataggio.segnaModifica();
   if (t.tipo === 'pennello') app.salvataggio.segnaModifica();
   if (t.tipo === 'editor') app.editor.rilascia(p, e);
+  if (t.tipo === 'nuovaPorta') {
+    const esito = clicPorta(app.stato, app.def.id, p, { togli: t.togli });
+    if (esito) { statoCambiato({ nebbia: false }); avviso({ aggiunta: 'Porta segnata', tolta: 'Porta tolta' }[esito] ?? ''); }
+  }
+  if (t.tipo === 'porta') { if (t.mosso) app.salvataggio.segnaModifica(); else apriMenuPorta(t.porta, e.clientX, e.clientY); }
   if (t.tipo === 'clic' || (t.tipo === 'tv' && !t.mosso)) clic(p);
 });
 
@@ -1324,7 +1336,8 @@ tela.addEventListener('wheel', (e) => {
 
 function aggiornaCursore(p) {
   let c = 'default';
-  if (app.modo.startsWith('pennello') || app.modo === 'porte') c = 'crosshair';
+  if (app.modo === 'porte') c = trovaPorta(app.stato, app.def.id, p) ? 'pointer' : 'crosshair';
+  else if (app.modo.startsWith('pennello')) c = 'crosshair';
   else if (app.modo === 'modifica') c = app.editor.cursore(p);
   else if (collegamentoSotto(p) || areaSotto(p)) c = 'pointer';
   if (app.modo === 'rivela' && puntoInPoligono(p, poligonoTV()) && !collegamentoSotto(p)) c = 'move';
@@ -1335,11 +1348,28 @@ const AIUTI = {
   rivela: 'Clic su un\'area: rivela/nascondi · Doppio clic: centra la TV · Trascina il riquadro TV per spostarlo · Frecce: sposta la TV · + / −: zoom TV (0 = scala reale) · Rotella: zoom mappa · Tasto destro: sposta la mappa',
   'pennello-r': 'Trascina per rivelare a mano · Rotella: zoom · Tasto destro: sposta la mappa',
   'pennello-c': 'Trascina per ricoprire col buio · Rotella: zoom · Tasto destro: sposta la mappa',
-  porte: 'Clic su una porta della mappa: la segni · Clic su una porta segnata: aperta/chiusa · Maiusc+clic: toglila · Rotella: zoom · Tasto destro: sposta la mappa',
+  porte: 'Clic sulla mappa: segna una porta · Clic su una porta segnata: menu (apri/chiudi, gira, togli) · Trascina una porta: spostala · Rotella: zoom · Tasto destro: sposta la mappa',
   modifica: 'Clic: seleziona area · Trascina i vertici · Doppio clic su un lato: nuovo vertice · Maiusc+clic su un vertice: eliminalo · Alt+trascina: sposta l\'area · Trascina il ✚: sposta l\'etichetta',
 };
 
+// Menu di una porta segnata: compare dove si è cliccato.
+function apriMenuPorta(porta, x, y) {
+  chiudiMenuPorta();
+  const fatto = (azione) => () => { azione(); chiudiMenuPorta(); statoCambiato({ nebbia: false }); };
+  const menu = h('div', { id: 'menuPorta' },
+    h('button', { textContent: porta.aperta ? '🚪 Chiudi' : '🚪 Apri', onclick: fatto(() => { porta.aperta = !porta.aperta; }) }),
+    h('button', { textContent: '↻ Gira', title: 'Gira la porta di 90°', onclick: fatto(() => giraPorta(porta)) }),
+    h('button', { textContent: '🗑 Togli', onclick: fatto(() => togliPorta(app.stato, app.def.id, porta.id)) }));
+  menu.style.left = `${x + 8}px`;
+  menu.style.top = `${y + 8}px`;
+  document.body.append(menu);
+}
+function chiudiMenuPorta() { document.getElementById('menuPorta')?.remove(); }
+addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#menuPorta, #tela')) chiudiMenuPorta(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') chiudiMenuPorta(); });
+
 function impostaModo(m) {
+  chiudiMenuPorta();
   if (app.modo === 'modifica' && m !== 'modifica') app.editor.esci();
   app.modo = m;
   for (const b of document.querySelectorAll('#strumenti [data-modo]')) b.classList.toggle('attivo', b.dataset.modo === m);

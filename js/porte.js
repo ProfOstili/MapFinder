@@ -37,6 +37,28 @@ export function clicPorta(stato, mappa, punto, { togli = false } = {}) {
   return 'aggiunta';
 }
 
+export function trovaPorta(stato, mappa, punto) {
+  const porte = assicuraPorte(stato, mappa);
+  return porte[vicina(porte, punto)];
+}
+
+// Gira di 90° restando sul bordo dei quadretti; girarla due volte la riporta dov'era.
+export function giraPorta(p) {
+  if (p.v) Object.assign(p, { x: p.x + 0.5, y: p.y - 0.5, v: false });
+  else Object.assign(p, { x: p.x - 0.5, y: p.y + 0.5, v: true });
+}
+
+// Trascinata: si riaggancia al bordo più vicino al cursore (e ne prende il verso).
+export function spostaPorta(p, punto) {
+  Object.assign(p, agganciaPorta(punto));
+}
+
+export function togliPorta(stato, mappa, id) {
+  const porte = assicuraPorte(stato, mappa);
+  const i = porte.findIndex((p) => p.id === id);
+  if (i >= 0) porte.splice(i, 1);
+}
+
 // Il punto è scoperto? Vale l'ultimo evento che lo riguarda: area rivelata/nascosta o tratto di pennello.
 function scoperto(punto, def, sm) {
   const rivelate = new Set(sm.rivelate ?? []);
