@@ -175,15 +175,15 @@ function disegnaIconeNote(v, w, h) {
   ctx.setTransform(m);
 }
 
-// Penna (il diario dei giocatori) dentro un tondo color pergamena.
+// Penna (il diario dei giocatori) dentro un tondo rosso.
 function disegnaPenna(x, y, lato, evidenziata) {
   const r = lato * 0.42;
   ctx.save();
   ctx.translate(x, y);
   ctx.shadowColor = 'rgba(0,0,0,.6)';
   ctx.shadowBlur = lato * 0.25;
-  ctx.fillStyle = '#e9d8b0';
-  ctx.strokeStyle = evidenziata ? '#d9a441' : '#7a5a2a';
+  ctx.fillStyle = '#b3261e';
+  ctx.strokeStyle = evidenziata ? '#f2c14e' : '#f3e3bf';
   ctx.lineWidth = Math.max(1.5, lato * (evidenziata ? 0.09 : 0.05));
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -193,7 +193,7 @@ function disegnaPenna(x, y, lato, evidenziata) {
   // penna inclinata: corpo scuro, pennino dorato verso il basso a sinistra
   ctx.rotate(Math.PI / 4);
   const l = r * 1.35, s = r * 0.2;
-  ctx.fillStyle = '#3b2a1a';
+  ctx.fillStyle = '#f6e7c4';
   ctx.beginPath();
   ctx.roundRect(-s, -l / 2, s * 2, l * 0.68, s * 0.6);
   ctx.fill();

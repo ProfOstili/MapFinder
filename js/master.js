@@ -251,6 +251,17 @@ function disegna() {
     if ((a.livello === 0 || a.tipo === 'luogo') && !modifica) continue;
     const vis = rivelate.has(a.id);
     tracciaPoligono(ctx, a.poligono);
+    if (a.tipo === 'segreto' && !vis && !modifica) {
+      // porta segreta ancora chiusa: ben visibile (solo al master, la TV non la mostra)
+      ctx.fillStyle = 'rgba(232,80,240,.35)';
+      ctx.fill();
+      ctx.save();
+      ctx.shadowColor = '#ff7af5'; ctx.shadowBlur = 8 * px;
+      ctx.lineWidth = 3.5 * px; ctx.setLineDash([]); ctx.strokeStyle = '#ff7af5';
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
     ctx.lineWidth = (a.tipo === 'segreto' ? 2 : 1.25) * px;
     ctx.setLineDash(a.tipo === 'segreto' ? [4 * px, 3 * px] : []);
     ctx.strokeStyle = a.tipo === 'segreto' ? 'rgba(211,111,224,.95)'
@@ -277,22 +288,23 @@ function disegna() {
       const n = note[a.id];
       if (n) {
         ctx.font = `bold ${10 * px}px system-ui, sans-serif`;
-        ctx.fillStyle = 'rgba(233,216,176,.95)';
+        ctx.fillStyle = 'rgba(179,38,30,.95)';
         const t = `✒️${n}`; const nw = ctx.measureText(t).width + 6 * px;
         ctx.beginPath(); ctx.roundRect(x + 13 * px, y - 8 * px, nw, 16 * px, 4 * px); ctx.fill();
-        ctx.fillStyle = '#3b2a12'; ctx.fillText(t, x + 13 * px + nw / 2, y + 0.5 * px);
+        ctx.fillStyle = '#fff'; ctx.fillText(t, x + 13 * px + nw / 2, y + 0.5 * px);
       }
       continue;
     }
-    const fs = (a.tipo === 'segreto' ? 11 : 13) * px;
+    const chiusa = a.tipo === 'segreto' && !vis;
+    const fs = (a.tipo === 'segreto' && !chiusa ? 11 : 13) * px;
     ctx.font = `bold ${fs}px system-ui, sans-serif`;
-    const testo = a.tipo === 'segreto' ? a.id : a.id;
+    const testo = chiusa ? `🚪 ${a.id}` : a.id;
     const tw = ctx.measureText(testo).width + 8 * px;
-    ctx.fillStyle = vis ? 'rgba(20,60,20,.85)' : 'rgba(0,0,0,.75)';
+    ctx.fillStyle = chiusa ? 'rgba(150,25,140,.95)' : vis ? 'rgba(20,60,20,.85)' : 'rgba(0,0,0,.75)';
     ctx.beginPath();
     ctx.roundRect(x - tw / 2, y - fs * 0.75, tw, fs * 1.5, 4 * px);
     ctx.fill();
-    ctx.fillStyle = a.tipo === 'segreto' ? '#f0b5f8' : vis ? '#fff' : '#aaa';
+    ctx.fillStyle = chiusa ? '#fff' : a.tipo === 'segreto' ? '#f0b5f8' : vis ? '#fff' : '#aaa';
     ctx.fillText(testo, x, y + 0.5 * px);
     const n = note[a.id];
     if (n) {
@@ -300,9 +312,10 @@ function disegna() {
       const t = `✒️${n}`;
       ctx.font = `bold ${10 * px}px system-ui, sans-serif`;
       const nw = ctx.measureText(t).width + 6 * px;
-      ctx.fillStyle = app.cartiglio === a.id ? 'rgba(217,164,65,.95)' : 'rgba(233,216,176,.92)';
+      const tv = app.cartiglio === a.id;
+      ctx.fillStyle = tv ? 'rgba(217,164,65,.95)' : 'rgba(179,38,30,.95)';
       ctx.beginPath(); ctx.roundRect(nx, ny, nw, fs * 1.5, 4 * px); ctx.fill();
-      ctx.fillStyle = '#3b2a12';
+      ctx.fillStyle = tv ? '#3b2a12' : '#fff';
       ctx.fillText(t, nx + nw / 2, y + 0.5 * px);
     }
   }
