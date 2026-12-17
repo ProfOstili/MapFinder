@@ -17,8 +17,15 @@ export async function caricaDescrizioni(cartella) {
 
 // Schede complete dei mostri citati nell'avventura (facoltativo): avventure/<avv>/mostri.json.
 // { "mostri": { id: { nome, grado, tratti, fonte, voci: [[[testo, 'b'|'i'|''], …], …] } }, "regole": { … } }
+// Facoltativo anche aspetti.json: { id: "descrizione da narrare quando i giocatori vedono la creatura" } → scheda.aspetto.
 export async function caricaMostri(cartellaAvventura) {
-  try { return await leggiJSON(`${cartellaAvventura}mostri.json`); } catch { return null; }
+  let dati;
+  try { dati = await leggiJSON(`${cartellaAvventura}mostri.json`); } catch { return null; }
+  try {
+    const aspetti = await leggiJSON(`${cartellaAvventura}aspetti.json`);
+    for (const [id, testo] of Object.entries(aspetti)) if (dati.mostri?.[id]) dati.mostri[id].aspetto = testo;
+  } catch { /* nessuna descrizione */ }
+  return dati;
 }
 
 // Schede degli oggetti del tesoro (facoltativo): avventure/<avv>/oggetti.json.

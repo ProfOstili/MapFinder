@@ -912,6 +912,8 @@ function apriMostro(scheda) {
       h('div', { className: 'fonte', textContent: regole.fonteAdattamenti ?? '' })));
   }
 
+  const aspetto = voci.find((v) => v.aspetto)?.aspetto;
+  if (aspetto) corpo.append(h('div', { className: 'aspetto' }, h('b', { textContent: '👁 Da narrare quando lo vedono' }), h('p', { textContent: aspetto })));
   corpo.append(ricordareConoscenze(scheda, voci, livello, regole));
   if (scheda.testo) corpo.append(h('h3', { className: 'titoletto', textContent: "Nell'avventura" }), schedaAvventura(scheda),
     h('h3', { className: 'titoletto', textContent: 'Nel manuale' }));

@@ -97,6 +97,9 @@ mai nel repository (testi dei manuali):
 testo diventano cliccabili e aprono le statistiche complete, la CD per Ricordare Conoscenze (livello,
 rarità, abilità per tratto) con l'esito del tiro e gli adattamenti élite/debole.
 
+Accanto può stare `aspetti.json` (facoltativo): `{ "b1-mitflit": "descrizione da narrare…" }`. Ogni testo va in
+`scheda.aspetto` e compare in cima alla finestra del mostro ("👁 Da narrare quando lo vedono").
+
 ### Oggetti del tesoro (`avventure/<avventura>/oggetti.json`, facoltativo)
 
 Ogni sezione di `descrizioni.json` (anche `intro`) può elencare gli oggetti che contiene:
