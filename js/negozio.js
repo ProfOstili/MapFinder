@@ -88,6 +88,19 @@ export function merceInVendita(catalogo, statoNegozio) {
   return righe;
 }
 
+// Righe di merceInVendita raggruppate per oggetto: { oggetto, quantita, righe }. quantita è la somma delle copie,
+// o null se almeno un negozio lo ha sempre (oggetti di base). Le righe restano nell'ordine di arrivo.
+export function raggruppaPerOggetto(righe) {
+  const gruppi = new Map();
+  for (const r of righe) {
+    const g = gruppi.get(r.oggetto.id) ?? { oggetto: r.oggetto, quantita: 0, righe: [] };
+    g.righe.push(r);
+    g.quantita = g.quantita === null || r.quantita == null ? null : g.quantita + r.quantita;
+    gruppi.set(r.oggetto.id, g);
+  }
+  return [...gruppi.values()];
+}
+
 // Oggetti da ordinare: fino a limiteOrdini, non in vendita questa settimana; negozi dal livello più alto.
 export function ordinabili(catalogo, statoNegozio) {
   const inVendita = new Set(merceInVendita(catalogo, statoNegozio).map((r) => r.oggetto.id));

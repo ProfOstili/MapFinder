@@ -160,4 +160,22 @@ assert.equal(testoPrezzo(1100), '11 mo');
   assert.equal(valoreInMo('5 ma'), 0.5);
 }
 
+// Lo stesso oggetto venduto in più negozi: una riga sola, con le copie sommate
+{
+  const { raggruppaPerOggetto } = await import('../js/negozio.js');
+  const spada = { id: 'spada' }, pozione = { id: 'pozione' };
+  const g = raggruppaPerOggetto([
+    { oggetto: pozione, negozio: { id: 'a', nome: 'A' }, quantita: 2 },
+    { oggetto: spada, negozio: { id: 'a', nome: 'A' }, quantita: null },
+    { oggetto: pozione, negozio: { id: 'b', nome: 'B' }, quantita: 3 },
+  ]);
+  assert.equal(g.length, 2);
+  const p = g.find((x) => x.oggetto === pozione);
+  assert.equal(p.quantita, 5);
+  assert.deepEqual(p.righe.map((r) => r.negozio.id), ['a', 'b']);
+  assert.equal(g.find((x) => x.oggetto === spada).quantita, null);   // sempre disponibile: niente numero
+  const misto = raggruppaPerOggetto([{ oggetto: spada, negozio: { id: 'a' }, quantita: 1 }, { oggetto: spada, negozio: { id: 'b' }, quantita: null }]);
+  assert.equal(misto[0].quantita, null);                              // se un negozio ne ha sempre, non c'è un limite
+}
+
 console.log('test negozio: tutto ok');

@@ -39,6 +39,7 @@ import {
 import {
   CATEGORIE, assicuraNegozio, aggiornaSettimana, nuovaMerce, merceInVendita, ordinabili, giorniConsegna, prezzoOrdineMr,
   testoPrezzo, compra, ordina, ordiniDaAvvisare, consegna, annullaOrdine,
+  raggruppaPerOggetto,
 } from './negozio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2406,7 +2407,8 @@ function disegnaNegozio() {
   const schede = $('negSchede');
   schede.replaceChildren();
   const arrivati = n.ordini.filter((o) => o.avvisato && !o.consegnato).length;
-  const voci = [...CATEGORIE.map((c) => [c.id, `${c.nome} ${inVendita.filter((r) => r.oggetto.categoria === c.id).length}`]),
+  const gruppi = raggruppaPerOggetto(inVendita);
+  const voci = [...CATEGORIE.map((c) => [c.id, `${c.nome} ${gruppi.filter((g) => g.oggetto.categoria === c.id).length}`]),
     ['ordina', '📜 Ordina'], ['ordini', `📦 Ordini ${n.ordini.filter((o) => !o.consegnato).length}${arrivati ? ` (${arrivati} arrivati)` : ''}`]];
   for (const [id, testo] of voci) {
     schede.append(h('button', { textContent: testo, className: ui.scheda === id ? 'attivo' : '',
@@ -2424,15 +2426,24 @@ function disegnaNegozio() {
 
 const bottoneScheda = (o) => h('button', { textContent: '📘', title: 'Scheda dell\'oggetto', onclick: () => apriSchedaCatalogo(o) });
 
+// Una riga per oggetto: le copie sono sommate; se lo vendono più negozi si sceglie da quale con il menu.
 function tabellaVendita(righe) {
   if (!righe.length) return h('p', { className: 'nota', textContent: 'Niente in vendita in questa categoria (con questi filtri).' });
-  righe.sort((a, b) => a.oggetto.livello - b.oggetto.livello || a.oggetto.nome.localeCompare(b.oggetto.nome));
+  const gruppi = raggruppaPerOggetto(righe)
+    .sort((a, b) => a.oggetto.livello - b.oggetto.livello || a.oggetto.nome.localeCompare(b.oggetto.nome));
   return h('table', {}, h('tr', {}, ...['Oggetto', 'Liv.', 'Prezzo', 'Negozio', 'Pezzi', ''].map((t) => h('th', { textContent: t }))),
-    ...righe.map((r) => h('tr', {},
-      h('td', { textContent: nomeOggetto(r.oggetto) }), h('td', { className: 'num', textContent: r.oggetto.livello }),
-      h('td', { className: 'num', textContent: r.oggetto.prezzo }), h('td', { textContent: r.negozio.nome }),
-      h('td', { className: 'num', textContent: r.quantita ?? '' }),
-      h('td', {}, bottoneScheda(r.oggetto), h('button', { textContent: 'Compra', onclick: () => confermaAcquisto(r) })))));
+    ...gruppi.map((g) => {
+      const conPezzi = (r) => r.negozio.nome + (r.quantita != null && g.righe.length > 1 ? ` (${r.quantita})` : '');
+      const sel = g.righe.length > 1
+        ? h('select', { title: 'Lo vendono più negozi: scegli da quale comprare' }, ...g.righe.map((r, i) => h('option', { value: i, textContent: conPezzi(r) })))
+        : null;
+      const scelta = () => g.righe[sel ? Number(sel.value) : 0];
+      return h('tr', {},
+        h('td', { textContent: nomeOggetto(g.oggetto) }), h('td', { className: 'num', textContent: g.oggetto.livello }),
+        h('td', { className: 'num', textContent: g.oggetto.prezzo }), h('td', {}, sel ?? g.righe[0].negozio.nome),
+        h('td', { className: 'num', textContent: g.quantita ?? '' }),
+        h('td', {}, bottoneScheda(g.oggetto), h('button', { textContent: 'Compra', onclick: () => confermaAcquisto(scelta()) })));
+    }));
 }
 
 function tabellaOrdina(n) {
@@ -2562,8 +2573,8 @@ function apriSchedaCatalogo(o) {
 function paginaTV() {
   const cat = CATEGORIE.find((c) => c.id === ui.scheda);
   if (!cat || !app.negozi || !app.stato) return { cat: null, righe: [], pagine: 1 };
-  const righe = righeFiltrate(merceInVendita(app.negozi, assicuraNegozio(app.stato)))
-    .filter((r) => r.oggetto.categoria === cat.id)
+  const righe = raggruppaPerOggetto(righeFiltrate(merceInVendita(app.negozi, assicuraNegozio(app.stato)))
+    .filter((r) => r.oggetto.categoria === cat.id))
     .sort((a, b) => a.oggetto.livello - b.oggetto.livello || a.oggetto.nome.localeCompare(b.oggetto.nome));
   const pagine = Math.max(1, Math.ceil(righe.length / RIGHE_TV));
   ui.pagina = Math.min(ui.pagina, pagine - 1);
@@ -2577,7 +2588,7 @@ function inviaNegozio() {
     aperto: aperto && !!cat, categoria: cat?.nome ?? '', settimana: aperto ? `settimana di ${inizioSettimana()}` : '',
     pagina: ui.pagina, pagine,
     righe: righe.map((r) => ({ nome: nomeOggetto(r.oggetto), livello: r.oggetto.livello, prezzo: r.oggetto.prezzo,
-      negozio: r.negozio.nome, quantita: r.quantita })),
+      negozio: r.righe.map((x) => x.negozio.nome).join(', '), quantita: r.quantita })),
   } });
 }
 
