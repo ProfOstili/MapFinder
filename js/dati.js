@@ -1,6 +1,7 @@
 // Caricamento dell'indice delle avventure, delle definizioni delle aree e delle immagini
 // dalla cartella MapFinder sul PC (vedi cartella.js).
 
+import { unisciDiario } from './sessione.js';
 import { leggiJSON, leggiFile } from './cartella.js';
 
 const cacheImmagini = new Map();
@@ -28,12 +29,11 @@ export async function caricaMostri(cartellaAvventura) {
   return dati;
 }
 
-// Diario del master per la prossima sessione (facoltativo): avventure/<avv>/sessione.json (vedi sessione.js).
+// Diario del master per la prossima sessione (facoltativo): avventure/<avv>/sessione.json (vedi sessione.js),
+// più le quest di tutta la campagna in quest.json { quest, pagine }, che restano quando il diario cambia.
 export async function caricaSessione(cartellaAvventura) {
-  try {
-    const d = await leggiJSON(`${cartellaAvventura}sessione.json`);
-    return d?.pagine?.length ? d : null;
-  } catch { return null; }
+  const leggi = async (file) => { try { return await leggiJSON(`${cartellaAvventura}${file}`); } catch { return null; } };
+  return unisciDiario(await leggi('sessione.json'), await leggi('quest.json'));
 }
 
 // Schede degli oggetti del tesoro (facoltativo): avventure/<avv>/oggetti.json.

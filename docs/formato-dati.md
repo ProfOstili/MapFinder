@@ -237,19 +237,24 @@ Si apre a ogni avvio (e da "📓 Diario del master"); non va mai alla TV. `**tes
 ```
 
 Voci con lo stesso `id` su pagine diverse si barrano insieme. Nel salvataggio resta solo
-`"sessione": { "id": "sessione-12", "pagina": 0, "fatte": { "A19": true } }`: cambiando `id` al diario le spunte ripartono da zero.
+`"sessione": { "id": "sessione-12", "pagina": 0, "fatte": { "A19": true } }`: cambiando `id` al diario le spunte ripartono da zero,
+tranne quelle delle pagine con `gruppo` e quelle che innescano una quest.
 
 Un blocco può avere anche `leggere` (testo da leggere ai giocatori), `punti` (elenco senza caselle) ed `elencoQuest: true`
 (tutte le quest con il loro stato). `"quest": [{ "id": "q1", "titolo": "…", "quando": "…", "legame": "…" }]` elenca le quest
 nell'ordine consigliato; la pagina di una quest ha `"quest": "q1"` e `"gruppo"` la mette in una riga a parte dell'indice.
 Nel salvataggio: `"quest": { "q1": "da-affidare" | "affidata" | "completata" | "fallita" }`, che resta anche cambiando sessione.
 
+**Quest della campagna** (`avventure/<avventura>/quest.json`, facoltativo): `{ "quest": [...], "pagine": [...] }`, stesso formato,
+unite al diario al caricamento; restano quando `sessione.json` cambia. Campi facoltativi di una quest: `livello` (raggruppa
+la tendina e le quest non ancora innescate), `tipo` (`trama`, `manuale`, `inventata`), `fonte` (pagina del manuale), `legame`.
+
 **Calendario delle quest** (`js/quest.js`). Ogni quest può avere:
 - `avvio`: inneschi, vale il primo che scade. `{ "data": { "giorno": 3, "ora": 18 } }` oppure `{ "se": [condizioni], "giorni": 1, "ora": 7 }`:
   basta una condizione vera; arriva alla prima volta che batte quell'ora, più i giorni; senza `ora` subito.
   Condizioni: `{ "mappa", "area" }` (stanza rivelata), `{ "voce" }` (voce del diario spuntata), `{ "quest", "stato": [...] }`.
 - `innesco` (testo per l'elenco) e `avviso` (testo della pergamena).
-- `luoghi`: `{ "mappa", "area" | "voce", "tipo": "inizio" | "fine" | "tappa", "testo" }`, i segni !, ✓ e ◆.
+- `luoghi`: `{ "mappa", "area" | "voce", "tipo": "inizio" | "fine" | "tappa", "testo", "attesa" }`, i segni !, ✓ e ◆; con `attesa: true` solo mentre la quest è disponibile o in corso.
 - `promemoria`: `{ "id", "se", "giorni", "ora", "soloSe": [stati], "titolo", "testo" }`, avvisi mentre la quest va avanti.
 
 Nel salvataggio: `"calendarioQuest": { "q6": { "dal", "alle", "arrivata", "chiusa" } }`, in minuti di gioco.

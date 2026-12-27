@@ -88,10 +88,12 @@ export function fase(stato, q) {
 }
 
 // Segni di una stanza ({mappa, area}) o di una voce del diario ({voce}). L'inizio si vede finché
-// la quest è da affidare, la fine finché non è conclusa, i collegamenti sempre.
+// la quest è da affidare, la fine finché non è conclusa, i collegamenti sempre. Con "attesa" (i luoghi
+// del paese) il segno si vede solo mentre la quest è disponibile o in corso.
 export function segni(stato, quest, { mappa, area, voce }) {
   return quest.flatMap((q) => (q.luoghi ?? [])
     .filter((l) => (voce ? l.voce === voce : l.area === area && l.mappa === mappa))
+    .filter((l) => !l.attesa || ['arrivata', 'attiva'].includes(fase(stato, q)))
     .filter((l) => {
       const s = statoQuest(stato, q.id);
       return l.tipo === 'inizio' ? s === 'da-affidare' : l.tipo === 'fine' ? s === 'da-affidare' || s === 'affidata' : true;

@@ -1919,6 +1919,7 @@ function vaiPaginaSessione(n) {
   $('sesPagina').scrollTop = 0;
 }
 
+const livelliAperti = new Set();
 function disegnaSessione() {
   const d = app.sessione;
   const s = assicuraSessione(app.stato, d);
@@ -1928,14 +1929,31 @@ function disegnaSessione() {
   $('sesTitolo').textContent = d.titolo;
   // Indice: una riga per gruppo di pagine (senza gruppo = la sessione); le quest hanno un pallino col loro stato.
   const indice = $('sesIndice');
+  const conte = {};
   const pulsante = (p, i) => h('button', { className: i === s.pagina ? 'attivo' : '', onclick: () => vaiPaginaSessione(i) },
     p.quest ? h('span', { className: `pallino-quest ${statoQuest(app.stato, p.quest)}`, title: STATI_QUEST.find((x) => x.id === statoQuest(app.stato, p.quest)).nome }) : null,
-    p.titolo, ' ', h('span', { className: 'conta', textContent: conta(i) }));
+    p.titolo, ' ', (conte[i] = h('span', { className: 'conta', textContent: conta(i) })));
   const gruppi = [...new Set(d.pagine.map((p) => p.gruppo ?? ''))];
+  // Le quest possono essere decine: in riga solo quelle attive o appena arrivate, le altre dalla tendina.
+  const questDi = (p) => d.quest?.find((q) => q.id === p.quest);
+  const inIndice = (p, i) => !questDi(p) || i === s.pagina || ['attiva', 'arrivata'].includes(fase(app.stato, questDi(p)));
+  const scegliQuest = (g) => {
+    const pagine = d.pagine.map((p, i) => ({ p, i, q: questDi(p) })).filter((x) => x.q && x.p.gruppo === g);
+    const livelli = [...new Set(pagine.map((x) => x.q.livello ?? 0))];
+    const sel = h('select', { title: 'Tutte le quest, per livello', onchange: () => vaiPaginaSessione(Number(sel.value)) },
+      h('option', { value: '', textContent: 'Vai a una quest…' }),
+      ...livelli.map((l) => {
+        const gr = h('optgroup', {}, ...pagine.filter((x) => (x.q.livello ?? 0) === l).map((x) => h('option', { value: x.i, textContent: x.q.titolo })));
+        gr.label = l ? `Livello ${l}` : 'Altre';
+        return gr;
+      }));
+    sel.setAttribute('aria-label', 'Vai a una quest');
+    return sel;
+  };
   indice.replaceChildren(...gruppi.map((g) => h('div', { className: 'gruppo-pagine' },
     gruppi.length > 1 ? h('span', { className: 'nota', textContent: g || 'Sessione' }) : null,
-    ...d.pagine.map((p, i) => [p, i]).filter(([p]) => (p.gruppo ?? '') === g).map(([p, i]) => pulsante(p, i)))));
-  const conte = [...indice.querySelectorAll('.conta')];
+    ...d.pagine.map((p, i) => [p, i]).filter(([p, i]) => (p.gruppo ?? '') === g && inIndice(p, i)).map(([p, i]) => pulsante(p, i)),
+    g && d.quest ? scegliQuest(g) : null)));
   const scegliStato = (id, titolo) => {
     const sel = h('select', { className: `stato-quest ${statoQuest(app.stato, id)}`, title: `Stato della quest: ${titolo}` },
       ...STATI_QUEST.map((x) => h('option', { value: x.id, textContent: x.nome })));
@@ -1947,21 +1965,34 @@ function disegnaSessione() {
     };
     return sel;
   };
+  const TIPI = { trama: 'Trama', manuale: 'Manuale', inventata: 'Inventata' };
   const schedaQuest = (q) => h('div', { className: `riga-quest ${statoQuest(app.stato, q.id)}` },
     h('div', {},
       h('button', { className: 'link', textContent: q.titolo, onclick: () => vaiPaginaSessione(d.pagine.findIndex((p) => p.quest === q.id)) }),
+      q.tipo ? h('span', { className: `tipo-quest ${q.tipo}`, textContent: TIPI[q.tipo] ?? q.tipo }) : null,
       h('div', {}, q.quando),
       fase(app.stato, q) === 'prevista' ? h('div', { className: 'in-arrivo', textContent: `⏳ In calendario: ${quandoGioco(app.stato.calendarioQuest[q.id].alle)}` })
         : fase(app.stato, q) === 'futura' && q.innesco ? h('div', { className: 'in-arrivo', textContent: `Si attiva: ${q.innesco}` }) : null,
-      h('div', { className: 'nota', textContent: `Background: ${q.legame}` })),
+      q.legame || q.fonte ? h('div', { className: 'nota', textContent: [q.legame && `Background: ${q.legame}`, q.fonte && `Manuale, ${q.fonte}`].filter(Boolean).join(' · ') }) : null),
     scegliStato(q.id, q.titolo));
   const FASI = [['attiva', '▶ Attive'], ['arrivata', '❗ Arrivate, da affidare'], ['prevista', '⏳ In calendario'], ['futura', '○ Non ancora innescate'], ['conclusa', '✓ Concluse']];
   const elencoQuest = () => FASI.flatMap(([f, titolo]) => {
     const lista = (d.quest ?? []).filter((q) => fase(app.stato, q) === f);
-    return lista.length ? [h('h4', { textContent: `${titolo} (${lista.length})` }), ...lista.map(schedaQuest)] : [];
+    if (!lista.length) return [];
+    // Le quest lontane stanno chiuse, un livello alla volta.
+    const livelli = [...new Set(lista.map((q) => q.livello ?? 0))];
+    const righe = f === 'futura' && livelli.length > 1
+      ? livelli.map((l) => {
+        const sue = lista.filter((q) => (q.livello ?? 0) === l);
+        const chiave = `${l}`;
+        const det = h('details', { className: 'quest-livello', open: livelliAperti.has(chiave) },
+          h('summary', { textContent: `${l ? `Livello ${l}` : 'Altre'} (${sue.length})` }), ...sue.map(schedaQuest));
+        det.ontoggle = () => (det.open ? livelliAperti.add(chiave) : livelliAperti.delete(chiave));
+        return det;
+      }) : lista.map(schedaQuest);
+    return [h('h4', { textContent: `${titolo} (${lista.length})` }), ...righe];
   });
   const segniVoce = (v) => (d.quest ? [...segni(app.stato, d.quest, { voce: v.id }), ...(pagina.gruppo ? [] : segniArea(v.id, 'livello1'))] : []);
-  const ordinePagine = () => gruppi.flatMap((g) => d.pagine.map((p, i) => i).filter((i) => (d.pagine[i].gruppo ?? '') === g));
   const voce = (v) => {
     const casella = h('input', { type: 'checkbox', checked: !!s.fatte[v.id] });
     const riga = h('li', { className: s.fatte[v.id] ? 'fatta' : '' }, h('label', {}, casella, h('span', {}, ...testo(v.testo)), ...segniVoce(v).map(pulsanteSegno)));
@@ -1970,7 +2001,7 @@ function disegnaSessione() {
       app.salvataggio.segnaModifica();
       setTimeout(controllaQuest);
       riga.className = casella.checked ? 'fatta' : '';
-      for (const [i, p] of ordinePagine().entries()) conte[i].textContent = conta(p);
+      for (const [i, span] of Object.entries(conte)) span.textContent = conta(Number(i));
     };
     return riga;
   };

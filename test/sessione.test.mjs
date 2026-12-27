@@ -1,6 +1,6 @@
 // Test del modulo puro js/sessione.js. Uso: node test/sessione.test.mjs
 import assert from 'node:assert/strict';
-import { assicuraSessione, spunta, conteggio, grassetti, statoQuest, impostaQuest } from '../js/sessione.js';
+import { assicuraSessione, spunta, conteggio, grassetti, statoQuest, impostaQuest, unisciDiario } from '../js/sessione.js';
 
 const diario = { id: 'uno', pagine: [
   { titolo: 'Ordine', blocchi: [{ voci: [{ id: 'A19', testo: 'x' }, { id: 'A20', testo: 'y' }] }] },
@@ -32,4 +32,15 @@ impostaQuest(stato, 'q1', 'affidata');
 assicuraSessione(stato, { ...diario, id: 'tre' });
 assert.equal(statoQuest(stato, 'q1'), 'affidata');
 assert.throws(() => impostaQuest(stato, 'q1', 'boh'));
+// quest della campagna: si uniscono al diario e le loro spunte restano quando cambia sessione
+const campagna = { quest: [{ id: 'm', avvio: [{ se: [{ voce: 'A20' }] }] }], pagine: [{ titolo: 'M', gruppo: 'Quest', quest: 'm', blocchi: [{ voci: [{ id: 'm-1', testo: 'x' }] }] }] };
+const unito = unisciDiario(diario, campagna);
+assert.equal(unito.pagine.length, 3);
+assert.equal(unito.quest.length, 1);
+assert.equal(unisciDiario(null, null), null);
+assert.equal(unisciDiario(null, campagna).id, 'quest');
+assert.equal(unisciDiario(diario, null).quest, undefined);
+const st2 = {};
+for (const v of ['A19', 'A20', 'm-1']) spunta(st2, unito, v, true);
+assert.deepEqual(assicuraSessione(st2, { ...unito, id: 'due' }).fatte, { A20: true, 'm-1': true });
 console.log('test sessione: tutto ok');

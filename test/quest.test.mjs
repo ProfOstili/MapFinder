@@ -61,4 +61,16 @@ passa(h(7, 12));
 assert.equal(stato.calendarioQuest['a:x'], undefined);
 assert.equal(stato.calendarioQuest.b.alle, h(8, 7), 'contato da quando la prima è finita');
 assert.deepEqual(segni(stato, quest, { mappa: 'm', area: 'A2' }).map((s) => s.tipo), ['tappa']);
+
+// luogo "attesa": il segno c'è solo mentre la quest è disponibile o in corso
+{
+  const q = [{ id: 'p', titolo: 'P', avvio: [{ se: [{ mappa: 'm', area: 'Z' }], giorni: 0, ora: 8 }], luoghi: [{ mappa: 'o', area: 'L1', tipo: 'tappa', attesa: true }] }];
+  const s = { mappe: { m: { rivelate: [] } } }, n = () => segni(s, q, { mappa: 'o', area: 'L1' }).length;
+  assert.equal(n(), 0);
+  s.mappe.m.rivelate.push('Z');
+  aggiornaCalendario(s, q, 0); assert.equal(n(), 0);
+  aggiornaCalendario(s, q, 480); assert.equal(n(), 1);
+  impostaQuest(s, 'p', 'affidata'); assert.equal(n(), 1);
+  impostaQuest(s, 'p', 'completata'); assert.equal(n(), 0);
+}
 console.log('test quest: tutto ok');

@@ -2,9 +2,28 @@
 // I testi stanno in avventure/<avventura>/sessione.json (cartella dati, mai nel repository);
 // in stato.sessione si salvano solo pagina aperta e voci barrate, in stato.quest lo stato delle quest. Non va mai alla TV.
 
-// Un diario con un altro id è una nuova sessione: pagina e spunte ripartono da zero.
+// Il diario della sessione più le quest della campagna (quest.json): uno dei due può mancare.
+export function unisciDiario(sessione, campagna) {
+  const pagine = [...(sessione?.pagine ?? []), ...(campagna?.pagine ?? [])];
+  if (!pagine.length) return null;
+  const quest = [...(sessione?.quest ?? []), ...(campagna?.quest ?? [])];
+  return { id: 'quest', titolo: 'Quest', ...sessione, pagine, ...(quest.length ? { quest } : {}) };
+}
+
+// Voci che durano tutta la campagna: quelle delle pagine delle quest e quelle che innescano una quest.
+function vociCampagna(diario) {
+  const inneschi = (diario.quest ?? []).flatMap((q) => [...(q.avvio ?? []), ...(q.promemoria ?? [])]).flatMap((a) => a.se ?? []);
+  return new Set([...diario.pagine.filter((p) => p.gruppo).flatMap((p) => p.blocchi.flatMap((b) => b.voci ?? [])).map((v) => v.id),
+    ...inneschi.map((c) => c.voce).filter(Boolean)]);
+}
+
+// Un diario con un altro id è una nuova sessione: pagina e spunte ripartono da zero, tranne quelle delle quest.
 export function assicuraSessione(stato, diario) {
-  if (stato.sessione?.id !== diario.id) stato.sessione = { id: diario.id, pagina: 0, fatte: {} };
+  if (stato.sessione?.id !== diario.id) {
+    const restano = vociCampagna(diario);
+    const fatte = Object.fromEntries(Object.entries(stato.sessione?.fatte ?? {}).filter(([id]) => restano.has(id)));
+    stato.sessione = { id: diario.id, pagina: 0, fatte };
+  }
   const s = stato.sessione;
   s.fatte ??= {};
   s.pagina = Math.max(0, Math.min(diario.pagine.length - 1, s.pagina ?? 0));

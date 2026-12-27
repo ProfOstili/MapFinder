@@ -309,6 +309,11 @@ dialog a { color: var(--accento); }
 #sesPagina .da-leggere { margin: 6px 0 10px; padding: 10px 14px; background: rgba(217, 164, 65, .1); border-radius: 6px; font-style: italic; }
 #sesPagina ul.punti { list-style: disc; padding-left: 22px; }
 #sesPagina ul.punti li { border: 0; padding: 3px 0; }
+.tipo-quest { margin-left: 8px; padding: 1px 8px; border: 1px solid var(--bordo); border-radius: 10px; font-size: 12px; color: var(--tenue); white-space: nowrap; }
+.tipo-quest.trama { color: #f2c14e; border-color: #f2c14e; }
+.quest-livello { border-bottom: 1px solid var(--bordo); padding: 6px 4px; }
+.quest-livello summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.quest-livello .riga-quest:last-child { border-bottom: 0; }
 #sesIndice .conta { opacity: .7; font-variant-numeric: tabular-nums; }
 #sesPagina { flex: 1; min-height: 0; overflow: auto; margin: 10px 0; padding-right: 8px; }
 #sesPagina h3 { margin: 6px 0; font-size: 18px; color: var(--accento); }
