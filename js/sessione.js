@@ -57,6 +57,12 @@ export function impostaQuest(stato, id, valore) {
   (stato.quest ??= {})[id] = valore;
 }
 
+// Appunti del master su com'è andata una quest: in stato.appuntiQuest. Finché non scrive nulla vale il testo
+// iniziale dei dati (q.appunti); se cancella tutto resta vuoto.
+export function appuntiQuest(stato, q) { return stato.appuntiQuest?.[q.id] ?? q.appunti ?? ''; }
+
+export function scriviAppunti(stato, id, testo) { (stato.appuntiQuest ??= {})[id] = testo; }
+
 // "**così** e così" → [["così", true], [" e così", false]]
 export function grassetti(testo) {
   return testo.split('**').map((t, i) => [t, i % 2 === 1]).filter(([t]) => t);

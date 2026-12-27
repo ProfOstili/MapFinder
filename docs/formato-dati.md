@@ -247,7 +247,8 @@ Nel salvataggio: `"quest": { "q1": "da-affidare" | "affidata" | "completata" | "
 
 **Quest della campagna** (`avventure/<avventura>/quest.json`, facoltativo): `{ "quest": [...], "pagine": [...] }`, stesso formato,
 unite al diario al caricamento; restano quando `sessione.json` cambia. Campi facoltativi di una quest: `livello` (raggruppa
-la tendina e le quest non ancora innescate), `tipo` (`trama`, `manuale`, `inventata`), `fonte` (pagina del manuale), `legame`.
+la tendina e le quest non ancora innescate), `tipo` (`trama`, `manuale`, `inventata`), `fonte` (pagina del manuale), `legame`,
+`appunti` (testo iniziale degli appunti). Quelli scritti dal master stanno nel salvataggio: `"appuntiQuest": { "id": "testo" }`.
 
 **Calendario delle quest** (`js/quest.js`). Ogni quest può avere:
 - `avvio`: inneschi, vale il primo che scade. `{ "data": { "giorno": 3, "ora": 18 } }` oppure `{ "se": [condizioni], "giorni": 1, "ora": 7 }`:

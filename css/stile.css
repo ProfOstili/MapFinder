@@ -309,6 +309,10 @@ dialog a { color: var(--accento); }
 #sesPagina .da-leggere { margin: 6px 0 10px; padding: 10px 14px; background: rgba(217, 164, 65, .1); border-radius: 6px; font-style: italic; }
 #sesPagina ul.punti { list-style: disc; padding-left: 22px; }
 #sesPagina ul.punti li { border: 0; padding: 3px 0; }
+.appunti-quest { margin: 10px 0 14px; }
+.appunti-quest label { display: block; margin-bottom: 4px; font-weight: 600; }
+.appunti-quest textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; background: #1d1a24; color: var(--testo); border: 1px solid #4a3f63; border-radius: 6px; padding: 8px 10px; }
+.appunti-breve { color: #c3b1e8; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tipo-quest { margin-left: 8px; padding: 1px 8px; border: 1px solid var(--bordo); border-radius: 10px; font-size: 12px; color: var(--tenue); white-space: nowrap; }
 .tipo-quest.trama { color: #f2c14e; border-color: #f2c14e; }
 .quest-livello { border-bottom: 1px solid var(--bordo); padding: 6px 4px; }

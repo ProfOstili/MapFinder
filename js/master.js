@@ -25,7 +25,7 @@ import {
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
-import { assicuraSessione, spunta, conteggio, grassetti, STATI_QUEST, statoQuest, impostaQuest } from './sessione.js';
+import { assicuraSessione, spunta, conteggio, grassetti, STATI_QUEST, statoQuest, impostaQuest, appuntiQuest, scriviAppunti } from './sessione.js';
 import { aggiornaCalendario, daMostrare, chiudiAvviso, rinvia, fase, segni } from './quest.js';
 import { assicuraPorte, nuovaPorta, porteVisibili, disegnaPorta, trovaPorta, spostaPorta, spostaEstremo, togliPorta, aggancia } from './porte.js';
 import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
@@ -1876,7 +1876,10 @@ function questCambiata() {
 
 function ridisegnaSessioneFerma() {
   const alto = $('sesPagina').scrollTop;
+  // Se il master sta scrivendo gli appunti, il cursore resta dov'era.
+  const a = document.activeElement, cursore = a?.id === 'appuntiQuest' ? [a.selectionStart, a.selectionEnd] : null;
   disegnaSessione();
+  if (cursore) { $('appuntiQuest')?.focus(); $('appuntiQuest')?.setSelectionRange(...cursore); }
   $('sesPagina').scrollTop = alto;
 }
 
@@ -1973,7 +1976,8 @@ function disegnaSessione() {
       h('div', {}, q.quando),
       fase(app.stato, q) === 'prevista' ? h('div', { className: 'in-arrivo', textContent: `⏳ In calendario: ${quandoGioco(app.stato.calendarioQuest[q.id].alle)}` })
         : fase(app.stato, q) === 'futura' && q.innesco ? h('div', { className: 'in-arrivo', textContent: `Si attiva: ${q.innesco}` }) : null,
-      q.legame || q.fonte ? h('div', { className: 'nota', textContent: [q.legame && `Background: ${q.legame}`, q.fonte && `Manuale, ${q.fonte}`].filter(Boolean).join(' · ') }) : null),
+      q.legame || q.fonte ? h('div', { className: 'nota', textContent: [q.legame && `Background: ${q.legame}`, q.fonte && `Manuale, ${q.fonte}`].filter(Boolean).join(' · ') }) : null,
+      appuntiQuest(app.stato, q).trim() ? h('div', { className: 'appunti-breve', textContent: `✎ ${appuntiQuest(app.stato, q).trim()}` }) : null),
     scegliStato(q.id, q.titolo));
   const FASI = [['attiva', '▶ Attive'], ['arrivata', '❗ Arrivate, da affidare'], ['prevista', '⏳ In calendario'], ['futura', '○ Non ancora innescate'], ['conclusa', '✓ Concluse']];
   const elencoQuest = () => FASI.flatMap(([f, titolo]) => {
@@ -2005,9 +2009,17 @@ function disegnaSessione() {
     };
     return riga;
   };
+  const boxAppunti = (q) => {
+    const campo = h('textarea', { id: 'appuntiQuest', rows: 4, value: appuntiQuest(app.stato, q),
+      placeholder: 'Cosa hanno fatto i giocatori, chi è vivo, chi è morto, cosa hai in mente per dopo…',
+      oninput: () => { scriviAppunti(app.stato, q.id, campo.value); app.salvataggio.segnaModifica(); } });
+    return h('div', { className: 'appunti-quest' },
+      h('label', { htmlFor: 'appuntiQuest', textContent: '✎ Com\'è andata nella tua partita' }), campo);
+  };
   $('sesPagina').replaceChildren(...[
     h('div', { className: 'testa-pagina' }, h('h3', { textContent: pagina.titolo }), pagina.quest ? scegliStato(pagina.quest, pagina.titolo) : null),
     pagina.intro ? h('p', {}, ...testo(pagina.intro)) : null,
+    questDi(pagina) ? boxAppunti(questDi(pagina)) : null,
     ...pagina.blocchi.flatMap((b) => [
       b.titolo ? h('h4', { textContent: b.titolo }) : null,
       b.testo ? h('p', {}, ...testo(b.testo)) : null,

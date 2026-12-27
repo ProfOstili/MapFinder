@@ -1,6 +1,6 @@
 // Test del modulo puro js/sessione.js. Uso: node test/sessione.test.mjs
 import assert from 'node:assert/strict';
-import { assicuraSessione, spunta, conteggio, grassetti, statoQuest, impostaQuest, unisciDiario } from '../js/sessione.js';
+import { assicuraSessione, spunta, conteggio, grassetti, statoQuest, impostaQuest, unisciDiario, appuntiQuest, scriviAppunti } from '../js/sessione.js';
 
 const diario = { id: 'uno', pagine: [
   { titolo: 'Ordine', blocchi: [{ voci: [{ id: 'A19', testo: 'x' }, { id: 'A20', testo: 'y' }] }] },
@@ -43,4 +43,13 @@ assert.equal(unisciDiario(diario, null).quest, undefined);
 const st2 = {};
 for (const v of ['A19', 'A20', 'm-1']) spunta(st2, unito, v, true);
 assert.deepEqual(assicuraSessione(st2, { ...unito, id: 'due' }).fatte, { A20: true, 'm-1': true });
+// appunti: valgono quelli dei dati finché il master non scrive; cancellati restano vuoti; durano oltre la sessione
+const qa = { id: 'm', appunti: 'iniziale' };
+assert.equal(appuntiQuest(st2, qa), 'iniziale');
+assert.equal(appuntiQuest(st2, { id: 'n' }), '');
+scriviAppunti(st2, 'm', 'vivo');
+assicuraSessione(st2, { ...unito, id: 'tre' });
+assert.equal(appuntiQuest(st2, qa), 'vivo');
+scriviAppunti(st2, 'm', '');
+assert.equal(appuntiQuest(st2, qa), '');
 console.log('test sessione: tutto ok');
