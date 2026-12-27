@@ -28,6 +28,14 @@ export async function caricaMostri(cartellaAvventura) {
   return dati;
 }
 
+// Diario del master per la prossima sessione (facoltativo): avventure/<avv>/sessione.json (vedi sessione.js).
+export async function caricaSessione(cartellaAvventura) {
+  try {
+    const d = await leggiJSON(`${cartellaAvventura}sessione.json`);
+    return d?.pagine?.length ? d : null;
+  } catch { return null; }
+}
+
 // Schede degli oggetti del tesoro (facoltativo): avventure/<avv>/oggetti.json.
 // { "oggetti": { id: { nome, grado, livello, tratti, fonte, prezzo?, varianti?, voci } }, "regole": { cdPerLivello, … } }
 // Le stanze in descrizioni.json elencano i loro oggetti: "oggetti": [{ testo, nome, rif, variante?, livello?, prezzo?, quantita? }].

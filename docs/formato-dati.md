@@ -225,3 +225,16 @@ settimana sono quelli di Golarion (Manuale di gioco, pag. 419); durata dei mesi 
 seguono il calendario terrestre con l'anno + 2700. Fasce: alba 5–7, mattina 7–12, pomeriggio 12–18,
 sera 18–21, notte 21–5. La TV riceve solo fascia, data breve, giorno della campagna e buio (messaggio
 `tempo` e campo `tempo` della scena) e vela le aree `esterno` meno le stanze.
+
+### Diario del master (`avventure/<avventura>/sessione.json`, facoltativo)
+
+Si apre a ogni avvio (e da "📓 Diario del master"); non va mai alla TV. `**testo**` è grassetto.
+
+```json
+{ "id": "sessione-12", "titolo": "…", "fonte": "…",
+  "pagine": [{ "titolo": "…", "intro": "…", "blocchi": [
+    { "titolo": "…", "testo": "…", "numerato": true, "voci": [{ "id": "A19", "testo": "**A19** …" }] } ] }] }
+```
+
+Voci con lo stesso `id` su pagine diverse si barrano insieme. Nel salvataggio resta solo
+`"sessione": { "id": "sessione-12", "pagina": 0, "fatte": { "A19": true } }`: cambiando `id` al diario le spunte ripartono da zero.

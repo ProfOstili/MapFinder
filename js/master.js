@@ -3,7 +3,7 @@ import './installa.js';
 
 import { CONFIG } from './config.js';
 import {
-  caricaIndice, caricaDefinizione, caricaDescrizioni, caricaMostri, caricaOggetti, caricaNegozi, trovaMappa, caricaImmagineMappa,
+  caricaIndice, caricaDefinizione, caricaDescrizioni, caricaMostri, caricaSessione, caricaOggetti, caricaNegozi, trovaMappa, caricaImmagineMappa,
 } from './dati.js';
 import {
   supportata, cartellaRicordata, permesso, usaCartella, scegliCartella, cartellaAperta, esiste, scriviFile, scriviJSON,
@@ -25,6 +25,7 @@ import {
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
+import { assicuraSessione, spunta, conteggio, grassetti } from './sessione.js';
 import { assicuraPorte, nuovaPorta, porteVisibili, disegnaPorta, trovaPorta, spostaPorta, spostaEstremo, togliPorta, aggancia } from './porte.js';
 import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
@@ -1401,7 +1402,13 @@ function impostaModo(m) {
 // ---------------------------------------------------------------- tastiera
 
 addEventListener('keydown', (e) => {
-  if (e.target.closest?.('input, select, textarea, dialog')) return;
+  if ($('dlgSessione').open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    giraSessione(e.key === 'ArrowLeft' ? -1 : 1);
+    return;
+  }
+  // Con una finestra aperta i tasti non devono muovere la TV né avviare il tempo, anche se il focus è altrove.
+  if (document.querySelector('dialog[open]') || e.target.closest?.('input, select, textarea, dialog')) return;
   if (app.modo === 'modifica' && app.editor.tasto(e)) { e.preventDefault(); return; }
   if (e.key === '+' || e.key === '=') { impostaZoom(app.calibrazione.correzione * 1.1); return; }
   if (e.key === '-' || e.key === '_') { impostaZoom(app.calibrazione.correzione / 1.1); return; }
@@ -1597,6 +1604,8 @@ async function apriMappa(mappaId, { segna = true } = {}) {
     app.mostri = await caricaMostri(cartellaAvventura);
     app.oggetti = await caricaOggetti(cartellaAvventura);
     app.negozi = await caricaNegozi(cartellaAvventura);
+    app.sessione = await caricaSessione(cartellaAvventura);
+    $('apriSessione').hidden = !app.sessione;
     app.mostriDa = cartellaAvventura;
   }
   let immagine;
@@ -1757,7 +1766,77 @@ async function caricaAvventura(avvId, mappaId) {
   // Se la mappa salvata non si è aperta (es. immagine mancante), apri la prima.
   if (!app.def) await apriMappa(app.avventura.mappe.find((m) => !m.pulsante)?.id ?? primo, { segna: false });
   aggiornaSalvataggio();
+  apriSessioneAllAvvio();
 }
+
+// ---------------------------------------------------------------- diario del master (sessione.js)
+
+// Una volta per avvio, dopo la domanda sul tempo.
+let sessioneMostrata = false;
+function apriSessioneAllAvvio() {
+  if (sessioneMostrata || !app.sessione) return;
+  sessioneMostrata = true;
+  if ($('dlgAvvioTempo').open) $('dlgAvvioTempo').addEventListener('close', apriSessione, { once: true });
+  else apriSessione();
+}
+
+function apriSessione() {
+  if (!app.sessione) return;
+  disegnaSessione();
+  if (!$('dlgSessione').open) $('dlgSessione').showModal();
+}
+
+function vaiPaginaSessione(n) {
+  const s = assicuraSessione(app.stato, app.sessione);
+  const nuova = Math.max(0, Math.min(app.sessione.pagine.length - 1, n));
+  if (nuova === s.pagina) return;
+  s.pagina = nuova;
+  app.salvataggio.segnaModifica();
+  disegnaSessione();
+  $('sesPagina').scrollTop = 0;
+}
+
+function disegnaSessione() {
+  const d = app.sessione;
+  const s = assicuraSessione(app.stato, d);
+  const pagina = d.pagine[s.pagina];
+  const testo = (t) => grassetti(t).map(([x, forte]) => (forte ? h('b', { textContent: x }) : x));
+  const conta = (i) => { const c = conteggio(app.stato, d, i); return c.totale ? `${c.fatte}/${c.totale}` : ''; };
+  $('sesTitolo').textContent = d.titolo;
+  const indice = $('sesIndice');
+  indice.replaceChildren(...d.pagine.map((p, i) => h('button', { className: i === s.pagina ? 'attivo' : '', onclick: () => vaiPaginaSessione(i) },
+    p.titolo, ' ', h('span', { className: 'conta', textContent: conta(i) }))));
+  const voce = (v) => {
+    const casella = h('input', { type: 'checkbox', checked: !!s.fatte[v.id] });
+    const riga = h('li', { className: s.fatte[v.id] ? 'fatta' : '' }, h('label', {}, casella, h('span', {}, ...testo(v.testo))));
+    casella.onchange = () => {
+      spunta(app.stato, d, v.id, casella.checked);
+      app.salvataggio.segnaModifica();
+      riga.className = casella.checked ? 'fatta' : '';
+      [...indice.children].forEach((b, i) => { b.lastChild.textContent = conta(i); });
+    };
+    return riga;
+  };
+  $('sesPagina').replaceChildren(...[
+    h('h3', { textContent: pagina.titolo }),
+    pagina.intro ? h('p', {}, ...testo(pagina.intro)) : null,
+    ...pagina.blocchi.flatMap((b) => [
+      b.titolo ? h('h4', { textContent: b.titolo }) : null,
+      b.testo ? h('p', {}, ...testo(b.testo)) : null,
+      b.voci ? h(b.numerato ? 'ol' : 'ul', {}, ...b.voci.map(voce)) : null,
+    ]),
+    d.fonte && s.pagina === d.pagine.length - 1 ? h('p', { className: 'nota', textContent: `Fonti: ${d.fonte}` }) : null,
+  ].filter(Boolean));
+  $('sesNumero').textContent = `Pagina ${s.pagina + 1} di ${d.pagine.length}`;
+  $('sesPrec').disabled = s.pagina === 0;
+  $('sesSucc').disabled = s.pagina === d.pagine.length - 1;
+}
+
+const giraSessione = (passo) => vaiPaginaSessione(app.stato.sessione.pagina + passo);
+$('apriSessione').onclick = apriSessione;
+$('sesPrec').onclick = () => giraSessione(-1);
+$('sesSucc').onclick = () => giraSessione(1);
+$('sesChiudi').onclick = () => $('dlgSessione').close();
 
 // ---------------------------------------------------------------- barra e finestre di dialogo
 

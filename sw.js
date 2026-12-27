@@ -25,6 +25,7 @@ const FILE = [
   'js/iniziativa.js',
   'js/ricordare.js',
   'js/porte.js',
+  'js/sessione.js',
   'js/geometria.js',
   'js/giocatori.js',
   'js/immagine.js',

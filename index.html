@@ -20,6 +20,7 @@
     </div>
     <div class="gruppo" id="salvataggio">
       <div id="timer"><span id="testoSalvataggio">…</span><div id="barraTimer"><div></div></div></div>
+      <button id="apriSessione" hidden title="Cosa fare in questa sessione: solo per te, non compare sulla TV">📓 Diario del master</button>
       <button id="apriNegozio" hidden title="Merce in vendita a Otari, ordini e consegne">🛒 Negozio</button>
       <span id="pulsantiMappe"></span>
       <button id="salvaOra">Salva ora</button>
@@ -205,6 +206,19 @@
   <div class="riga">
     <button id="cnSi" class="primario"></button>
     <button id="cnNo">Annulla</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSessione" aria-labelledby="sesTitolo">
+  <p class="nota">📓 Diario del master</p>
+  <h2 id="sesTitolo"></h2>
+  <div id="sesIndice"></div>
+  <div id="sesPagina"></div>
+  <div class="piede">
+    <button id="sesPrec">← Precedente</button>
+    <span id="sesNumero" class="nota"></span>
+    <button id="sesSucc">Successiva →</button>
+    <button id="sesChiudi" class="primario">Chiudi</button>
   </div>
 </dialog>
 

@@ -282,3 +282,24 @@ dialog a { color: var(--accento); }
 /* Descrizione da narrare in cima alla scheda del mostro */
 .aspetto { margin: .4em 0 .8em; padding: .6em .8em; border-left: 4px solid #7a5c2e; background: rgba(122, 92, 46, .12); border-radius: 4px; }
 .aspetto p { margin: .3em 0 0; font-style: italic; line-height: 1.45; }
+
+/* Diario del master: pagine con voci da barrare */
+#dlgSessione { color-scheme: dark; width: 820px; max-width: 95vw; max-height: 92vh; font-size: 16px; line-height: 1.5; }
+#dlgSessione[open] { display: flex; flex-direction: column; }
+#dlgSessione > .nota { margin: 0; }
+#dlgSessione h2 { margin: 0 0 10px; font-size: 21px; }
+#sesIndice { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+#sesIndice .conta { opacity: .7; font-variant-numeric: tabular-nums; }
+#sesPagina { flex: 1; min-height: 0; height: 58vh; overflow: auto; margin: 10px 0; padding-right: 8px; }
+#sesPagina h3 { margin: 6px 0; font-size: 18px; color: var(--accento); }
+#sesPagina h4 { margin: 16px 0 4px; font-size: 16px; }
+#sesPagina p { margin: 4px 0 8px; }
+#sesPagina ul { list-style: none; margin: 0; padding: 0; }
+#sesPagina ol { margin: 0; padding-left: 28px; }
+#sesPagina li { border-bottom: 1px solid var(--bordo); }
+#sesPagina li label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 4px; cursor: pointer; }
+#sesPagina li ::marker, #sesPagina li::marker { color: var(--tenue); }
+#sesPagina li input { width: 18px; height: 18px; margin: 3px 0 0; flex: none; accent-color: var(--accento); }
+#sesPagina li.fatta span { text-decoration: line-through; color: var(--tenue); }
+#dlgSessione .piede { display: flex; gap: 10px; align-items: center; }
+#dlgSessione .piede #sesChiudi { margin-left: auto; }
