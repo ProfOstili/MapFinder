@@ -1,6 +1,6 @@
 // Test del modulo puro js/sessione.js. Uso: node test/sessione.test.mjs
 import assert from 'node:assert/strict';
-import { assicuraSessione, spunta, conteggio, grassetti } from '../js/sessione.js';
+import { assicuraSessione, spunta, conteggio, grassetti, statoQuest, impostaQuest } from '../js/sessione.js';
 
 const diario = { id: 'uno', pagine: [
   { titolo: 'Ordine', blocchi: [{ voci: [{ id: 'A19', testo: 'x' }, { id: 'A20', testo: 'y' }] }] },
@@ -26,4 +26,10 @@ assert.deepEqual(assicuraSessione(stato, { ...diario, id: 'due' }), { id: 'due',
 
 assert.deepEqual(grassetti('**A19 Studio** e poi'), [['A19 Studio', true], [' e poi', false]]);
 assert.deepEqual(grassetti('niente'), [['niente', false]]);
+// stato delle quest: predefinito "da affidare", resta quando cambia sessione
+assert.equal(statoQuest(stato, 'q1'), 'da-affidare');
+impostaQuest(stato, 'q1', 'affidata');
+assicuraSessione(stato, { ...diario, id: 'tre' });
+assert.equal(statoQuest(stato, 'q1'), 'affidata');
+assert.throws(() => impostaQuest(stato, 'q1', 'boh'));
 console.log('test sessione: tutto ok');

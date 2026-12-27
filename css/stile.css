@@ -284,13 +284,33 @@ dialog a { color: var(--accento); }
 .aspetto p { margin: .3em 0 0; font-style: italic; line-height: 1.45; }
 
 /* Diario del master: pagine con voci da barrare */
-#dlgSessione { color-scheme: dark; width: 820px; max-width: 95vw; max-height: 92vh; font-size: 16px; line-height: 1.5; }
+#dlgSessione { color-scheme: dark; width: 1120px; max-width: 95vw; height: 94vh; max-height: 94vh; font-size: 16px; line-height: 1.5; }
 #dlgSessione[open] { display: flex; flex-direction: column; }
 #dlgSessione > .nota { margin: 0; }
 #dlgSessione h2 { margin: 0 0 10px; font-size: 21px; }
-#sesIndice { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+#sesIndice { font-size: 13px; }
+#sesIndice button { padding: 4px 9px; }
+.gruppo-pagine { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.gruppo-pagine > .nota { flex-basis: 100%; margin: 0; }
+.pallino-quest { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 2px solid var(--tenue); }
+.pallino-quest.affidata { background: #6fb1e8; border-color: #6fb1e8; }
+.pallino-quest.completata { background: var(--verde); border-color: var(--verde); }
+.pallino-quest.fallita { background: var(--rosso); border-color: var(--rosso); }
+#sesIndice button.attivo .pallino-quest { outline: 2px solid #1a1a1a; }
+.testa-pagina { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.stato-quest { flex: none; border-width: 2px; }
+.stato-quest.affidata { border-color: #6fb1e8; }
+.stato-quest.completata { border-color: var(--verde); }
+.stato-quest.fallita { border-color: var(--rosso); }
+.riga-quest { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 4px; border-bottom: 1px solid var(--bordo); }
+.riga-quest button.link { background: none; border: 0; color: var(--accento); font-weight: 600; font-size: 16px; padding: 0; text-align: left; }
+.riga-quest .nota { margin: 0; }
+.riga-quest.completata, .riga-quest.fallita { opacity: .65; }
+#sesPagina .da-leggere { margin: 6px 0 10px; padding: 10px 14px; background: rgba(217, 164, 65, .1); border-radius: 6px; font-style: italic; }
+#sesPagina ul.punti { list-style: disc; padding-left: 22px; }
+#sesPagina ul.punti li { border: 0; padding: 3px 0; }
 #sesIndice .conta { opacity: .7; font-variant-numeric: tabular-nums; }
-#sesPagina { flex: 1; min-height: 0; height: 58vh; overflow: auto; margin: 10px 0; padding-right: 8px; }
+#sesPagina { flex: 1; min-height: 0; overflow: auto; margin: 10px 0; padding-right: 8px; }
 #sesPagina h3 { margin: 6px 0; font-size: 18px; color: var(--accento); }
 #sesPagina h4 { margin: 16px 0 4px; font-size: 16px; }
 #sesPagina p { margin: 4px 0 8px; }

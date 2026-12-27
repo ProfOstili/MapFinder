@@ -25,7 +25,7 @@ import {
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
-import { assicuraSessione, spunta, conteggio, grassetti } from './sessione.js';
+import { assicuraSessione, spunta, conteggio, grassetti, STATI_QUEST, statoQuest, impostaQuest } from './sessione.js';
 import { assicuraPorte, nuovaPorta, porteVisibili, disegnaPorta, trovaPorta, spostaPorta, spostaEstremo, togliPorta, aggancia } from './porte.js';
 import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
@@ -1402,7 +1402,7 @@ function impostaModo(m) {
 // ---------------------------------------------------------------- tastiera
 
 addEventListener('keydown', (e) => {
-  if ($('dlgSessione').open && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  if ($('dlgSessione').open && !e.target.closest?.('select') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault();
     giraSessione(e.key === 'ArrowLeft' ? -1 : 1);
     return;
@@ -1803,9 +1803,36 @@ function disegnaSessione() {
   const testo = (t) => grassetti(t).map(([x, forte]) => (forte ? h('b', { textContent: x }) : x));
   const conta = (i) => { const c = conteggio(app.stato, d, i); return c.totale ? `${c.fatte}/${c.totale}` : ''; };
   $('sesTitolo').textContent = d.titolo;
+  // Indice: una riga per gruppo di pagine (senza gruppo = la sessione); le quest hanno un pallino col loro stato.
   const indice = $('sesIndice');
-  indice.replaceChildren(...d.pagine.map((p, i) => h('button', { className: i === s.pagina ? 'attivo' : '', onclick: () => vaiPaginaSessione(i) },
-    p.titolo, ' ', h('span', { className: 'conta', textContent: conta(i) }))));
+  const pulsante = (p, i) => h('button', { className: i === s.pagina ? 'attivo' : '', onclick: () => vaiPaginaSessione(i) },
+    p.quest ? h('span', { className: `pallino-quest ${statoQuest(app.stato, p.quest)}`, title: STATI_QUEST.find((x) => x.id === statoQuest(app.stato, p.quest)).nome }) : null,
+    p.titolo, ' ', h('span', { className: 'conta', textContent: conta(i) }));
+  const gruppi = [...new Set(d.pagine.map((p) => p.gruppo ?? ''))];
+  indice.replaceChildren(...gruppi.map((g) => h('div', { className: 'gruppo-pagine' },
+    gruppi.length > 1 ? h('span', { className: 'nota', textContent: g || 'Sessione' }) : null,
+    ...d.pagine.map((p, i) => [p, i]).filter(([p]) => (p.gruppo ?? '') === g).map(([p, i]) => pulsante(p, i)))));
+  const conte = [...indice.querySelectorAll('.conta')];
+  const scegliStato = (id, titolo) => {
+    const sel = h('select', { className: `stato-quest ${statoQuest(app.stato, id)}`, title: `Stato della quest: ${titolo}` },
+      ...STATI_QUEST.map((x) => h('option', { value: x.id, textContent: x.nome })));
+    sel.setAttribute('aria-label', `Stato della quest ${titolo}`);
+    sel.value = statoQuest(app.stato, id);
+    sel.onchange = () => {
+      impostaQuest(app.stato, id, sel.value);
+      app.salvataggio.segnaModifica();
+      const alto = $('sesPagina').scrollTop;
+      disegnaSessione();
+      $('sesPagina').scrollTop = alto;
+    };
+    return sel;
+  };
+  const schedaQuest = (q) => h('div', { className: `riga-quest ${statoQuest(app.stato, q.id)}` },
+    h('div', {},
+      h('button', { className: 'link', textContent: q.titolo, onclick: () => vaiPaginaSessione(d.pagine.findIndex((p) => p.quest === q.id)) }),
+      h('div', {}, q.quando), h('div', { className: 'nota', textContent: `Background: ${q.legame}` })),
+    scegliStato(q.id, q.titolo));
+  const ordinePagine = () => gruppi.flatMap((g) => d.pagine.map((p, i) => i).filter((i) => (d.pagine[i].gruppo ?? '') === g));
   const voce = (v) => {
     const casella = h('input', { type: 'checkbox', checked: !!s.fatte[v.id] });
     const riga = h('li', { className: s.fatte[v.id] ? 'fatta' : '' }, h('label', {}, casella, h('span', {}, ...testo(v.testo))));
@@ -1813,19 +1840,22 @@ function disegnaSessione() {
       spunta(app.stato, d, v.id, casella.checked);
       app.salvataggio.segnaModifica();
       riga.className = casella.checked ? 'fatta' : '';
-      [...indice.children].forEach((b, i) => { b.lastChild.textContent = conta(i); });
+      for (const [i, p] of ordinePagine().entries()) conte[i].textContent = conta(p);
     };
     return riga;
   };
   $('sesPagina').replaceChildren(...[
-    h('h3', { textContent: pagina.titolo }),
+    h('div', { className: 'testa-pagina' }, h('h3', { textContent: pagina.titolo }), pagina.quest ? scegliStato(pagina.quest, pagina.titolo) : null),
     pagina.intro ? h('p', {}, ...testo(pagina.intro)) : null,
     ...pagina.blocchi.flatMap((b) => [
       b.titolo ? h('h4', { textContent: b.titolo }) : null,
       b.testo ? h('p', {}, ...testo(b.testo)) : null,
+      b.leggere ? h('blockquote', { className: 'da-leggere', textContent: b.leggere.replaceAll('*', '') }) : null,
+      b.punti ? h('ul', { className: 'punti' }, ...b.punti.map((t) => h('li', {}, ...testo(t)))) : null,
+      b.elencoQuest ? h('div', {}, ...(d.quest ?? []).map(schedaQuest)) : null,
       b.voci ? h(b.numerato ? 'ol' : 'ul', {}, ...b.voci.map(voce)) : null,
     ]),
-    d.fonte && s.pagina === d.pagine.length - 1 ? h('p', { className: 'nota', textContent: `Fonti: ${d.fonte}` }) : null,
+    d.fonte && s.pagina === d.pagine.findLastIndex((p) => !p.gruppo) ? h('p', { className: 'nota', textContent: `Fonti: ${d.fonte}` }) : null,
   ].filter(Boolean));
   $('sesNumero').textContent = `Pagina ${s.pagina + 1} di ${d.pagine.length}`;
   $('sesPrec').disabled = s.pagina === 0;

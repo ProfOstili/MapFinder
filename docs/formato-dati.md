@@ -238,3 +238,8 @@ Si apre a ogni avvio (e da "📓 Diario del master"); non va mai alla TV. `**tes
 
 Voci con lo stesso `id` su pagine diverse si barrano insieme. Nel salvataggio resta solo
 `"sessione": { "id": "sessione-12", "pagina": 0, "fatte": { "A19": true } }`: cambiando `id` al diario le spunte ripartono da zero.
+
+Un blocco può avere anche `leggere` (testo da leggere ai giocatori), `punti` (elenco senza caselle) ed `elencoQuest: true`
+(tutte le quest con il loro stato). `"quest": [{ "id": "q1", "titolo": "…", "quando": "…", "legame": "…" }]` elenca le quest
+nell'ordine consigliato; la pagina di una quest ha `"quest": "q1"` e `"gruppo"` la mette in una riga a parte dell'indice.
+Nel salvataggio: `"quest": { "q1": "da-affidare" | "affidata" | "completata" | "fallita" }`, che resta anche cambiando sessione.
