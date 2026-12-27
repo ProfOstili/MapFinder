@@ -243,3 +243,13 @@ Un blocco può avere anche `leggere` (testo da leggere ai giocatori), `punti` (e
 (tutte le quest con il loro stato). `"quest": [{ "id": "q1", "titolo": "…", "quando": "…", "legame": "…" }]` elenca le quest
 nell'ordine consigliato; la pagina di una quest ha `"quest": "q1"` e `"gruppo"` la mette in una riga a parte dell'indice.
 Nel salvataggio: `"quest": { "q1": "da-affidare" | "affidata" | "completata" | "fallita" }`, che resta anche cambiando sessione.
+
+**Calendario delle quest** (`js/quest.js`). Ogni quest può avere:
+- `avvio`: inneschi, vale il primo che scade. `{ "data": { "giorno": 3, "ora": 18 } }` oppure `{ "se": [condizioni], "giorni": 1, "ora": 7 }`:
+  basta una condizione vera; arriva alla prima volta che batte quell'ora, più i giorni; senza `ora` subito.
+  Condizioni: `{ "mappa", "area" }` (stanza rivelata), `{ "voce" }` (voce del diario spuntata), `{ "quest", "stato": [...] }`.
+- `innesco` (testo per l'elenco) e `avviso` (testo della pergamena).
+- `luoghi`: `{ "mappa", "area" | "voce", "tipo": "inizio" | "fine" | "tappa", "testo" }`, i segni !, ✓ e ◆.
+- `promemoria`: `{ "id", "se", "giorni", "ora", "soloSe": [stati], "titolo", "testo" }`, avvisi mentre la quest va avanti.
+
+Nel salvataggio: `"calendarioQuest": { "q6": { "dal", "alle", "arrivata", "chiusa" } }`, in minuti di gioco.

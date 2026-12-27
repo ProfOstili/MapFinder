@@ -26,6 +26,7 @@ import {
 import { DURATA_PING, disegnaPing } from './ping.js';
 import { righeStat as righeScheda, dividiNome } from './schede.js';
 import { assicuraSessione, spunta, conteggio, grassetti, STATI_QUEST, statoQuest, impostaQuest } from './sessione.js';
+import { aggiornaCalendario, daMostrare, chiudiAvviso, rinvia, fase, segni } from './quest.js';
 import { assicuraPorte, nuovaPorta, porteVisibili, disegnaPorta, trovaPorta, spostaPorta, spostaEstremo, togliPorta, aggancia } from './porte.js';
 import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
@@ -194,6 +195,7 @@ setInterval(aggiornaSpiaGiocatori, 2000);
 export function statoCambiato({ nebbia = true, salva = true } = {}) {
   if (nebbia) calcolaNebbia(app.nebbia, app.def, statoMappa());
   if (salva) app.salvataggio.segnaModifica();
+  controllaQuest();
   ridisegna();
   inviaScena();
   aggiornaPannello();
@@ -335,6 +337,8 @@ function disegna() {
     }
   }
 
+  disegnaSegni(ctx, px, modifica);
+
   // Collegamenti ad altre mappe
   for (const c of app.def.collegamenti ?? []) {
     const [x, y] = c.pos;
@@ -427,6 +431,48 @@ function disegnaLuogo(c, a, x, y, px, vis) {
   c.fillStyle = vis ? '#ffe9b8' : '#ccc';
   c.fillText(a.nome, x, y - r - 8 * px);
   c.restore();
+}
+
+// Segni delle quest: ! dorato (inizio), ✓ verde (fine), ◆ azzurro (collegamento). Solo sul master.
+const SEGNI = {
+  inizio: { testo: '!', nome: 'Fa partire', fondo: '#f2c14e', colore: '#2a1c00' },
+  fine: { testo: '✓', nome: 'Risolve', fondo: '#2f9e44', colore: '#fff' },
+  tappa: { testo: '◆', nome: 'Collegata', fondo: '#1f6fa8', colore: '#fff' },
+};
+const segniArea = (area, mappa = app.def.id) => (app.sessione?.quest ? segni(app.stato, app.sessione.quest, { mappa, area }) : []);
+
+function disegnaSegni(c, px, modifica) {
+  app.segniMappa = [];
+  if (modifica) return;
+  const r = 9 * px;
+  c.save();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const a of app.def.aree) {
+    const lista = segniArea(a.id);
+    if (!lista.length) continue;
+    const [x, y] = posizioneEtichetta(a);
+    const yy = a.tipo === 'luogo' ? y + 23 * px : y - 21 * px;
+    lista.forEach((s, i) => {
+      const xx = x + (i - (lista.length - 1) / 2) * 20 * px, stile = SEGNI[s.tipo];
+      c.beginPath(); c.arc(xx, yy, r, 0, Math.PI * 2);
+      c.fillStyle = stile.fondo; c.fill();
+      c.lineWidth = 1.5 * px; c.strokeStyle = '#111'; c.stroke();
+      c.fillStyle = stile.colore; c.font = `bold ${(s.tipo === 'tappa' ? 10 : 13) * px}px system-ui, sans-serif`;
+      c.fillText(stile.testo, xx, yy + 0.5 * px);
+      app.segniMappa.push({ x: xx, y: yy, r, segno: s });
+    });
+  }
+  c.restore();
+}
+
+const segnoSotto = ([x, y]) => app.segniMappa?.find((s) => Math.hypot(s.x - x, s.y - y) <= s.r * 1.15)?.segno ?? null;
+const titoloSegno = (s) => `${SEGNI[s.tipo].nome}: ${s.quest.titolo}. ${s.testo ?? ''} Clic: apri la quest`;
+
+function pulsanteSegno(s) {
+  const b = h('button', { className: `segno-quest ${s.tipo}`, textContent: SEGNI[s.tipo].testo, title: titoloSegno(s),
+    onclick: (e) => { e.stopPropagation(); e.preventDefault(); apriQuest(s.quest.id); } });
+  b.setAttribute('aria-label', titoloSegno(s));
+  return b;
 }
 
 function adattaVista() {
@@ -1009,7 +1055,7 @@ function pannelloAree(p) {
       const leggi = descrizioneArea(a) ? h('button', { textContent: '📖', title: 'Leggi la descrizione',
         onclick: (e) => { e.stopPropagation(); apriNote(a.id); } }) : null;
       const nome = nomeMaster(a);
-      riga.append(...[h('span', { className: 'punto' }), h('span', { className: 'nome', textContent: nome, title: nome }), leggi, diario, centra].filter(Boolean));
+      riga.append(...[h('span', { className: 'punto' }), h('span', { className: 'nome', textContent: nome, title: nome }), ...segniArea(a.id).map(pulsanteSegno), leggi, diario, centra].filter(Boolean));
       riga.onclick = () => alterna(a);
       sez.append(riga);
     }
@@ -1065,6 +1111,9 @@ function pannelloNote(p, a) {
   const note = noteArea(app.stato, app.def.id, a.id);
   const sez = h('div', { className: 'sezione diario' });
   sez.append(h('button', { className: 'indietro', textContent: '← Aree', onclick: () => { app.areaNote = null; app.notaInModifica = null; aggiornaPannello(); ridisegna(); } }));
+  const quest = segniArea(a.id);
+  if (quest.length) sez.append(h('div', { className: 'quest-stanza' }, ...quest.map((s) => h('div', {}, pulsanteSegno(s),
+    h('span', {}, h('b', { textContent: s.quest.titolo }), ` ${s.testo ?? ''}`)))));
   const desc = descrizioneArea(a);
   if (desc) {
     const codice = app.descrizioni.stanze[a.id] ? a.id : Object.keys(app.descrizioni.stanze).find((k) => app.descrizioni.stanze[k] === desc);
@@ -1324,6 +1373,8 @@ tela.addEventListener('pointerup', (e) => {
 tela.addEventListener('pointerleave', () => { cursore = null; ridisegna(); });
 
 function clic(p) {
+  const s = segnoSotto(p);
+  if (s) { apriQuest(s.quest.id); return; }
   const c = collegamentoSotto(p);
   if (c) { vaiACollegamento(c); return; }
   const a = areaSotto(p);
@@ -1338,7 +1389,7 @@ tela.addEventListener('dblclick', (e) => {
   if (app.modo === 'modifica') { app.editor.doppioClic(p, e); return; }
   if (app.modo !== 'rivela') return;
   clearTimeout(clicInAttesa); clicInAttesa = null;
-  if (collegamentoSotto(p)) return;
+  if (segnoSotto(p) || collegamentoSotto(p)) return;
   const a = areaSotto(p);
   centraTV(a ? posizioneEtichetta(a) : p);
 });
@@ -1363,6 +1414,9 @@ function aggiornaCursore(p) {
   else if (app.modo === 'modifica') c = app.editor.cursore(p);
   else if (collegamentoSotto(p) || areaSotto(p)) c = 'pointer';
   if (app.modo === 'rivela' && puntoInPoligono(p, poligonoTV()) && !collegamentoSotto(p)) c = 'move';
+  const segno = app.modo === 'rivela' ? segnoSotto(p) : null;
+  if (segno) c = 'pointer';
+  tela.title = segno ? titoloSegno(segno) : '';
   tela.style.cursor = c;
 }
 
@@ -1449,6 +1503,7 @@ function aggiornaOrologio() {
   $('tempoVelocita').value = String(t.velocita);
   inviaTempo();
   controllaNegozio();
+  controllaQuest();
   if (!orologio.chiestoAvvio) chiediAvvioTempo();
 }
 
@@ -1784,7 +1839,75 @@ function apriSessione() {
   if (!app.sessione) return;
   disegnaSessione();
   if (!$('dlgSessione').open) $('dlgSessione').showModal();
+  mostraAvvisiQuest();
 }
+
+function apriQuest(id) {
+  const i = app.sessione.pagine.findIndex((p) => p.quest === id);
+  if (i < 0) return;
+  vaiPaginaSessione(i);
+  apriSessione();
+}
+
+// ---- calendario delle quest (quest.js): inneschi, arrivi e avvisi a schermo
+
+const quandoGioco = (minuti) => { const m = momento({ ...tempo(), minuti }); return `Giorno ${m.giornoCampagna}, ore ${testoOra(m)}`; };
+
+function controllaQuest() {
+  const quest = app.sessione?.quest;
+  if (!quest || !app.stato) return;
+  assicuraSessione(app.stato, app.sessione);
+  const { innescati, cambiato } = aggiornaCalendario(app.stato, quest, tempo().minuti);
+  for (const e of innescati) if (!e.promemoria) avviso(`❗ Innescata la quest "${e.titolo}": arriva ${quandoGioco(e.alle)}`, false, 9000);
+  if (cambiato) {
+    app.salvataggio.segnaModifica();
+    if ($('dlgSessione').open) ridisegnaSessioneFerma();
+  }
+  aggiornaAvvisiQuest();
+}
+
+function questCambiata() {
+  app.salvataggio.segnaModifica();
+  controllaQuest();
+  if ($('dlgSessione').open) ridisegnaSessioneFerma();
+  ridisegna();
+  aggiornaPannello();
+}
+
+function ridisegnaSessioneFerma() {
+  const alto = $('sesPagina').scrollTop;
+  disegnaSessione();
+  $('sesPagina').scrollTop = alto;
+}
+
+let avvisiQuestVisti = '';
+function aggiornaAvvisiQuest() {
+  const box = $('avvisiQuest');
+  const lista = daMostrare(app.stato, app.sessione.quest);
+  const nuove = app.sessione.quest.filter((q) => fase(app.stato, q) === 'arrivata').length;
+  $('apriSessione').textContent = nuove ? `📓 Diario del master · ❗ ${nuove}` : '📓 Diario del master';
+  const chiave = lista.map((e) => e.chiave).join();
+  if (chiave === avvisiQuestVisti) { mostraAvvisiQuest(); return; }
+  avvisiQuestVisti = chiave;
+  box.replaceChildren(...lista.map((e) => h('div', { className: 'avviso-quest' },
+    h('h4', { textContent: e.promemoria ? `🔔 ${e.titolo}` : `❗ Nuova quest: ${e.titolo}` }),
+    e.promemoria ? h('div', { className: 'nota', textContent: `Quest ${e.quest.titolo}` }) : null,
+    h('p', { textContent: e.testo }),
+    h('div', { className: 'azioni' },
+      h('button', { className: 'primario', textContent: 'Apri la quest', onclick: () => { chiudiAvviso(app.stato, e.chiave); questCambiata(); apriQuest(e.quest.id); } }),
+      e.promemoria ? null : h('button', { textContent: 'Affidata', title: 'I giocatori hanno accettato: segna la quest come affidata', onclick: () => { impostaQuest(app.stato, e.quest.id, 'affidata'); questCambiata(); } }),
+      h('button', { textContent: 'Ricordamelo domani', title: 'Ricompare tra 24 ore di gioco', onclick: () => { rinvia(app.stato, e.chiave, tempo().minuti); questCambiata(); } }),
+      h('button', { textContent: 'Chiudi ✕', title: e.promemoria ? 'Letto' : 'La quest resta tra quelle da affidare, nel diario', onclick: () => { chiudiAvviso(app.stato, e.chiave); questCambiata(); } })))));
+  mostraAvvisiQuest();
+}
+
+// Con una finestra aperta l'avviso non sarebbe cliccabile: aspetta che si chiuda.
+function mostraAvvisiQuest() {
+  const box = $('avvisiQuest');
+  const si = box.childElementCount > 0 && !document.querySelector('dialog[open]');
+  if (si !== box.matches(':popover-open')) box.togglePopover(si);
+}
+document.addEventListener('close', (e) => { if (e.target.matches?.('dialog')) mostraAvvisiQuest(); }, true);
 
 function vaiPaginaSessione(n) {
   const s = assicuraSessione(app.stato, app.sessione);
@@ -1820,25 +1943,32 @@ function disegnaSessione() {
     sel.value = statoQuest(app.stato, id);
     sel.onchange = () => {
       impostaQuest(app.stato, id, sel.value);
-      app.salvataggio.segnaModifica();
-      const alto = $('sesPagina').scrollTop;
-      disegnaSessione();
-      $('sesPagina').scrollTop = alto;
+      questCambiata();
     };
     return sel;
   };
   const schedaQuest = (q) => h('div', { className: `riga-quest ${statoQuest(app.stato, q.id)}` },
     h('div', {},
       h('button', { className: 'link', textContent: q.titolo, onclick: () => vaiPaginaSessione(d.pagine.findIndex((p) => p.quest === q.id)) }),
-      h('div', {}, q.quando), h('div', { className: 'nota', textContent: `Background: ${q.legame}` })),
+      h('div', {}, q.quando),
+      fase(app.stato, q) === 'prevista' ? h('div', { className: 'in-arrivo', textContent: `⏳ In calendario: ${quandoGioco(app.stato.calendarioQuest[q.id].alle)}` })
+        : fase(app.stato, q) === 'futura' && q.innesco ? h('div', { className: 'in-arrivo', textContent: `Si attiva: ${q.innesco}` }) : null,
+      h('div', { className: 'nota', textContent: `Background: ${q.legame}` })),
     scegliStato(q.id, q.titolo));
+  const FASI = [['attiva', '▶ Attive'], ['arrivata', '❗ Arrivate, da affidare'], ['prevista', '⏳ In calendario'], ['futura', '○ Non ancora innescate'], ['conclusa', '✓ Concluse']];
+  const elencoQuest = () => FASI.flatMap(([f, titolo]) => {
+    const lista = (d.quest ?? []).filter((q) => fase(app.stato, q) === f);
+    return lista.length ? [h('h4', { textContent: `${titolo} (${lista.length})` }), ...lista.map(schedaQuest)] : [];
+  });
+  const segniVoce = (v) => (d.quest ? [...segni(app.stato, d.quest, { voce: v.id }), ...(pagina.gruppo ? [] : segniArea(v.id, 'livello1'))] : []);
   const ordinePagine = () => gruppi.flatMap((g) => d.pagine.map((p, i) => i).filter((i) => (d.pagine[i].gruppo ?? '') === g));
   const voce = (v) => {
     const casella = h('input', { type: 'checkbox', checked: !!s.fatte[v.id] });
-    const riga = h('li', { className: s.fatte[v.id] ? 'fatta' : '' }, h('label', {}, casella, h('span', {}, ...testo(v.testo))));
+    const riga = h('li', { className: s.fatte[v.id] ? 'fatta' : '' }, h('label', {}, casella, h('span', {}, ...testo(v.testo)), ...segniVoce(v).map(pulsanteSegno)));
     casella.onchange = () => {
       spunta(app.stato, d, v.id, casella.checked);
       app.salvataggio.segnaModifica();
+      setTimeout(controllaQuest);
       riga.className = casella.checked ? 'fatta' : '';
       for (const [i, p] of ordinePagine().entries()) conte[i].textContent = conta(p);
     };
@@ -1852,7 +1982,7 @@ function disegnaSessione() {
       b.testo ? h('p', {}, ...testo(b.testo)) : null,
       b.leggere ? h('blockquote', { className: 'da-leggere', textContent: b.leggere.replaceAll('*', '') }) : null,
       b.punti ? h('ul', { className: 'punti' }, ...b.punti.map((t) => h('li', {}, ...testo(t)))) : null,
-      b.elencoQuest ? h('div', {}, ...(d.quest ?? []).map(schedaQuest)) : null,
+      b.elencoQuest ? h('div', {}, ...elencoQuest()) : null,
       b.voci ? h(b.numerato ? 'ol' : 'ul', {}, ...b.voci.map(voce)) : null,
     ]),
     d.fonte && s.pagina === d.pagine.findLastIndex((p) => !p.gruppo) ? h('p', { className: 'nota', textContent: `Fonti: ${d.fonte}` }) : null,
