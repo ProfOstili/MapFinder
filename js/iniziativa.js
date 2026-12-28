@@ -1,6 +1,6 @@
 // Iniziativa degli scontri: personaggi e mostri in ordine di turno.
 // Sta in stato.iniziativa e si salva con la partita. Il master vede tutto; la TV riceve vistaTV(),
-// dove i mostri non ancora svelati si chiamano "???" e i valori non compaiono.
+// dove i mostri non ancora svelati si chiamano "???" e né i valori né i punti ferita compaiono.
 
 export function assicuraIniziativa(stato) {
   stato.iniziativa ??= { voci: [], round: 1, corrente: null };
@@ -17,15 +17,50 @@ export function modPercezione(scheda) {
   return m ? (m[1] === '+' ? 1 : -1) * Number(m[2]) : 0;
 }
 
+// Punti ferita massimi dalla scheda ("PF 35; …"), o null se la scheda non li riporta.
+export function pfScheda(scheda) {
+  for (const voce of scheda?.voci ?? []) {
+    const i = voce.findIndex((p) => p[0].trim() === 'PF');
+    const m = i >= 0 && /\d+/.exec(voce.slice(i + 1).map((p) => p[0]).join(''));
+    if (m) return Number(m[0]);
+  }
+  return null;
+}
+
+// I punti ferita dei personaggi restano da uno scontro all'altro in stato.pfGruppo[nome] = { pf, pfMax }.
+function ricordaPf(stato, v) {
+  if (v.tipo === 'pg') (stato.pfGruppo ??= {})[v.nome] = { pf: v.pf, pfMax: v.pfMax };
+}
+
+const intero = (n) => (n === null || n === '' || !Number.isFinite(Number(n)) ? null : Math.max(0, Math.round(Number(n))));
+
+// Scrive a mano i punti ferita attuali e/o massimi (null = non segnati). Scritto il massimo, chi non ha
+// ancora un valore attuale parte pieno.
+export function impostaPf(stato, id, { pf, pfMax }) {
+  const v = assicuraIniziativa(stato).voci.find((x) => x.id === id);
+  if (!v) return;
+  if (pfMax !== undefined) { v.pfMax = intero(pfMax); v.pf ??= v.pfMax; }
+  if (pf !== undefined) v.pf = intero(pf);
+  if (v.pfMax != null && v.pf != null) v.pf = Math.min(v.pf, v.pfMax);
+  ricordaPf(stato, v);
+}
+
+// delta negativo = danni, positivo = cure: mai sotto 0 né sopra il massimo.
+export function cambiaPf(stato, id, delta) {
+  const v = assicuraIniziativa(stato).voci.find((x) => x.id === id);
+  if (v && v.pf != null) impostaPf(stato, id, { pf: v.pf + delta });
+}
+
 export function aggiungiPersonaggi(stato, nomi) {
   const ini = assicuraIniziativa(stato);
   for (const nome of nomi) {
     if (ini.voci.some((v) => v.tipo === 'pg' && v.nome === nome)) continue;
-    ini.voci.push({ id: nuovoId(), tipo: 'pg', nome, valore: null });
+    ini.voci.push({ id: nuovoId(), tipo: 'pg', nome, valore: null,
+      pf: stato.pfGruppo?.[nome]?.pf ?? null, pfMax: stato.pfGruppo?.[nome]?.pfMax ?? null });
   }
 }
 
-// mostro: { nome, chiave?, perc? }. Con più copie (o se ce n'è già uno uguale) i nomi si numerano: "Goblin 1, 2…".
+// mostro: { nome, chiave?, perc?, pf? }. Con più copie (o se ce n'è già uno uguale) i nomi si numerano: "Goblin 1, 2…".
 export function aggiungiMostri(stato, mostro, quanti = 1, tiro = d20) {
   const ini = assicuraIniziativa(stato);
   const base = mostro.nome.trim();
@@ -36,7 +71,8 @@ export function aggiungiMostri(stato, mostro, quanti = 1, tiro = d20) {
   for (let i = 0; i < quanti; i++) {
     n++;
     ini.voci.push({ id: nuovoId(), tipo: 'mostro', base, nome: numera ? `${base} ${n}` : base,
-      chiave: mostro.chiave ?? null, valore: tiro() + (mostro.perc ?? 0), svelato: false });
+      chiave: mostro.chiave ?? null, valore: tiro() + (mostro.perc ?? 0), svelato: false,
+      pf: mostro.pf ?? null, pfMax: mostro.pf ?? null });
   }
 }
 

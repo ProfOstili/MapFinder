@@ -1,7 +1,8 @@
 // node test/iniziativa.test.mjs
 import assert from 'node:assert/strict';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli,
-  imposta, vistaTV, modPercezione, finisci } from '../js/iniziativa.js';
+  imposta, vistaTV, modPercezione, finisci, pfScheda, impostaPf, cambiaPf } from '../js/iniziativa.js';
+import { rinominaPersonaggio } from '../js/gruppo.js';
 
 // Percezione dalla scheda del Bestiario (meno tipografico compreso)
 assert.equal(modPercezione({ voci: [[['Percezione', 'b'], [' +9; scurovisione', '']]] }), 9);
@@ -66,5 +67,33 @@ assert.equal(modPercezione({ voci: [] }), 0);
   assert.equal(s.iniziativa.sottoOra, true);          // la scelta resta per lo scontro dopo
   assert.deepEqual(assicuraIniziativa(s).voci, []);
   assert.equal(vistaTV(s), null);
+}
+
+// Punti ferita
+assert.equal(pfScheda({ voci: [[['CA', 'b'], [' 18; ', '']], [['PF', 'b'], [' 35; ', ''], ['Immunità', 'b'], [' 5', '']]] }), 35);
+assert.equal(pfScheda({ voci: [[['PF', 'b'], [' (corpo) 90, ', '']], [['PF', 'b'], [' (testa) 15', '']]] }), 90);
+assert.equal(pfScheda({ voci: [] }), null);
+{
+  const s = { autori: ['Kyra'] };
+  const ini = assicuraIniziativa(s);
+  aggiungiMostri(s, { nome: 'Goblin', pf: 6 }, 2, () => 5);
+  const [g1, g2] = ini.voci;
+  cambiaPf(s, g1.id, -4);
+  assert.deepEqual([g1.pf, g1.pfMax, g2.pf], [2, 6, 6]);   // ogni copia ha i suoi
+  cambiaPf(s, g1.id, -10); assert.equal(g1.pf, 0);          // mai sotto 0
+  cambiaPf(s, g1.id, 50); assert.equal(g1.pf, 6);           // mai sopra il massimo
+  impostaPf(s, g1.id, { pfMax: 4 }); assert.equal(g1.pf, 4);
+
+  aggiungiPersonaggi(s, ['Kyra']);
+  const k = ini.voci.at(-1);
+  cambiaPf(s, k.id, -3); assert.equal(k.pf, null);          // non segnati: non cambia nulla
+  impostaPf(s, k.id, { pfMax: 20 }); assert.equal(k.pf, 20);
+  cambiaPf(s, k.id, -6);
+  inizia(s);
+  assert.ok(vistaTV(s).righe.every((r) => !('pf' in r) && !('pfMax' in r)));   // la TV non li riceve
+  rinominaPersonaggio(s, 'Kyra', 'Kira'); assert.equal(k.nome, 'Kira');
+  finisci(s);
+  aggiungiPersonaggi(s, ['Kira']);                          // restano per lo scontro dopo
+  assert.deepEqual([s.iniziativa.voci[0].pf, s.iniziativa.voci[0].pfMax], [14, 20]);
 }
 console.log('iniziativa: ok');

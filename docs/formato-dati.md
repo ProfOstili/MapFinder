@@ -189,8 +189,9 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
   "noteGM": { "livello1/A18": "Appunti del GM su quest'area" },
   "porte": { "livello1": [{ "id": "…", "a": [30.5, 19], "b": [32.5, 19], "aperta": false }] },
   "iniziativa": { "round": 2, "corrente": "id…", "voci": [
-    { "id": "…", "tipo": "pg", "nome": "Nome PG", "valore": 18 },
-    { "id": "…", "tipo": "mostro", "base": "Mitflit", "nome": "Mitflit 2", "chiave": "b1-mitflit", "valore": 15, "svelato": false } ] },
+    { "id": "…", "tipo": "pg", "nome": "Nome PG", "valore": 18, "pf": 14, "pfMax": 20 },
+    { "id": "…", "tipo": "mostro", "base": "Mitflit", "nome": "Mitflit 2", "chiave": "b1-mitflit", "valore": 15, "svelato": false, "pf": 10, "pfMax": 10 } ] },
+  "pfGruppo": { "Nome PG": { "pf": 14, "pfMax": 20 } },
   "tempo": { "dataIniziale": "4721-04-01", "minuti": 1965.5, "velocita": 5, "mostraSuTV": true },
   "negozio": {
     "settimana": 2779, "limiteOrdini": 10,
@@ -207,7 +208,9 @@ pergamene, bacchette, talismani, rune, magici, equipaggiamento.
 `a` e `b` sono i capi in quadretti (a quarti). Le porte del primo formato (`x`, `y`, `v`) si convertono da sole.
 La TV riceve nella scena solo quelle accanto a parti scoperte.
 `iniziativa` (`js/iniziativa.js`) è lo scontro in corso: `corrente` è l'id di chi agisce (null = non iniziato,
-la TV non mostra nulla); i mostri con `svelato: false` arrivano alla TV come "???", senza i valori. Nel `bottino`
+la TV non mostra nulla); i mostri con `svelato: false` arrivano alla TV come "???", senza i valori.
+`pf`/`pfMax` (null = non segnati) li vede solo il master; quelli dei mostri partono dalla scheda, quelli dei
+personaggi restano da uno scontro all'altro in `pfGruppo`. Nel `bottino`
 `area` è la sezione dei testi (E23 anche per le aree E23a…E23e) e i nomi di `chi` sono quelli di `autori`.
 `autori` è anche l'elenco dei personaggi del gruppo, gestito da ☰ → Personaggi del gruppo (`js/gruppo.js`):
 rinominare un personaggio aggiorna `diario[].autore`, `bottino[].chi` e `negozio.ordini[].chi`.

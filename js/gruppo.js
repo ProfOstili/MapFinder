@@ -42,6 +42,8 @@ export function rinominaPersonaggio(stato, vecchio, nuovo) {
   for (const n of stato.diario) if (n.autore === vecchio) n.autore = nuovo;
   for (const b of stato.bottino ?? []) if (b.chi === vecchio) b.chi = nuovo;
   for (const o of stato.negozio?.ordini ?? []) if (o.chi === vecchio) o.chi = nuovo;
+  for (const v of stato.iniziativa?.voci ?? []) if (v.tipo === 'pg' && v.nome === vecchio) v.nome = nuovo;
+  if (stato.pfGruppo?.[vecchio]) { stato.pfGruppo[nuovo] = stato.pfGruppo[vecchio]; delete stato.pfGruppo[vecchio]; }
   return '';
 }
 

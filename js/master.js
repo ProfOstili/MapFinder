@@ -30,7 +30,7 @@ import { aggiornaCalendario, daMostrare, chiudiAvviso, rinvia, fase, segni } fro
 import { assicuraPorte, nuovaPorta, porteVisibili, disegnaPorta, trovaPorta, spostaPorta, spostaEstremo, togliPorta, aggancia } from './porte.js';
 import { informazioni as infoRicordare, falsita as falsitaRicordare } from './ricordare.js';
 import { assicuraIniziativa, aggiungiPersonaggi, aggiungiMostri, ordinati, inizia, avanti, togli, imposta, vistaTV,
-  modPercezione, finisci } from './iniziativa.js';
+  modPercezione, finisci, pfScheda, impostaPf, cambiaPf } from './iniziativa.js';
 import { personaggi, usiPersonaggio, aggiungiPersonaggio, rinominaPersonaggio, togliPersonaggio } from './gruppo.js';
 import {
   assicuraBottino, chiaveOggetto, trovaPreso, assegna, valoreInMo, formattaMo, percentualeVendita, vendi, aggiungiManuale,
@@ -833,7 +833,7 @@ function pannelloIniziativa(p) {
     const testo = nome.value.trim();
     if (!testo) { nome.focus(); return; }
     const trovato = mostri.find(([, m]) => m.nome.toLowerCase() === testo.toLowerCase());
-    const mostro = trovato ? { nome: trovato[1].nome, chiave: trovato[0], perc: modPercezione(trovato[1]) } : { nome: testo };
+    const mostro = trovato ? { nome: trovato[1].nome, chiave: trovato[0], perc: modPercezione(trovato[1]), pf: pfScheda(trovato[1]) } : { nome: testo };
     aggiungiMostri(app.stato, mostro, Math.max(1, Math.min(20, Number(quanti.value) || 1)));
     iniziativaCambiata();
   };
@@ -851,15 +851,40 @@ function pannelloIniziativa(p) {
     const etichetta = scheda
       ? h('button', { className: 'link', textContent: v.nome, title: 'Statistiche', onclick: () => apriMostro({ nome: v.nome, rif: [v.chiave] }) })
       : h('span', { textContent: v.nome });
-    sez.append(h('div', { className: 'riga-ini' + (v.id === ini.corrente ? ' corrente' : '') + (mostro ? ' mostro' : '') },
+    const aTerra = v.pf === 0;
+    sez.append(h('div', { className: 'riga-ini' + (aTerra ? ' a-terra' : '') + (v.id === ini.corrente ? ' corrente' : '') + (mostro ? ' mostro' : '') },
       h('span', { className: 'turno', textContent: v.id === ini.corrente ? '▶' : '' }),
       valore, etichetta,
       mostro ? h('button', { className: 'svela' + (v.svelato ? ' attivo' : ''), textContent: '👁',
         title: v.svelato ? 'I giocatori vedono il nome: clic per tornare a "???"' : 'I giocatori vedono "???": clic per svelare il nome',
         onclick: () => { imposta(app.stato, v.id, { svelato: !v.svelato }); iniziativaCambiata(); } }) : h('span'),
-      h('button', { className: 'togli', textContent: '✕', title: "Togli dall'iniziativa", onclick: () => { togli(app.stato, v.id); iniziativaCambiata(); } })));
+      h('button', { className: 'togli', textContent: '✕', title: "Togli dall'iniziativa", onclick: () => { togli(app.stato, v.id); iniziativaCambiata(); } }),
+      rigaPf(v)));
   }
   p.append(sez);
+}
+
+// Punti ferita di un combattente: attuali / massimi, e un numero da togliere (danni) o aggiungere (cure).
+function rigaPf(v) {
+  const numero = (e) => (e.target.value === '' ? null : Number(e.target.value));
+  const campo = (chiave, title) => h('input', { type: 'number', min: 0, className: 'valore-pf', value: v[chiave] ?? '', placeholder: '–', title,
+    onchange: (e) => { impostaPf(app.stato, v.id, { [chiave]: numero(e) }); iniziativaCambiata(); } });
+  const segnati = v.pf != null;
+  const quanto = h('input', { type: 'number', min: 1, className: 'valore-pf', placeholder: 'n°', disabled: !segnati,
+    title: segnati ? 'Quanti: poi − Danni (o Invio) oppure ＋ Cura' : 'Scrivi prima i punti ferita' });
+  const applica = (segno) => {
+    const n = Math.abs(Number(quanto.value));
+    if (!n) { quanto.focus(); return; }
+    cambiaPf(app.stato, v.id, segno * n);
+    iniziativaCambiata();
+  };
+  quanto.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); applica(-1); } };
+  const quota = segnati && v.pfMax ? v.pf / v.pfMax : 1;
+  return h('div', { className: 'riga-pf' + (quota <= 0.25 ? ' grave' : quota <= 0.5 ? ' ferito' : '') },
+    h('span', { textContent: 'PF' }), campo('pf', 'Punti ferita attuali'), h('span', { textContent: '/' }), campo('pfMax', 'Punti ferita massimi'),
+    quanto,
+    h('button', { textContent: '− Danni', disabled: !segnati, onclick: () => applica(-1) }),
+    h('button', { textContent: '＋ Cura', disabled: !segnati, onclick: () => applica(1) }));
 }
 
 function pannelloBottino(p) {

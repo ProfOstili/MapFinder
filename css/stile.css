@@ -265,6 +265,12 @@ dialog a { color: var(--accento); }
 .iniziativa .riga-ini.corrente { background: rgba(217,164,65,.22); outline: 1px solid var(--accento); }
 .iniziativa .riga-ini.mostro > span:nth-child(3), .iniziativa .riga-ini.mostro > .link { color: #f0a29b; }
 .iniziativa .riga-ini .turno { color: var(--accento); font-weight: bold; }
+.iniziativa .riga-pf { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 13px; }
+.iniziativa .valore-pf { width: 52px; text-align: center; }
+.iniziativa .riga-pf button { padding: 2px 7px; font-size: 13px; }
+.iniziativa .riga-pf.ferito .valore-pf:first-of-type { color: #f0c36a; font-weight: bold; }
+.iniziativa .riga-pf.grave .valore-pf:first-of-type { color: #ff7b6e; font-weight: bold; }
+.iniziativa .riga-ini.a-terra > span:nth-child(3), .iniziativa .riga-ini.a-terra > .link { text-decoration: line-through; opacity: .6; }
 .iniziativa .valore-ini { width: 56px; text-align: center; }
 .iniziativa .link { background: none; border: none; padding: 0; text-align: left; text-decoration: underline dotted; cursor: pointer; font: inherit; }
 .iniziativa .svela { opacity: .45; } .iniziativa .svela.attivo { opacity: 1; }
