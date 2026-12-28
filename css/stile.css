@@ -194,6 +194,10 @@ dialog a { color: var(--accento); }
 #dlgMostro .riga-bottino { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 #dlgMostro .riga-bottino .spunta { margin: 0; }
 #dlgMostro .scheda-oggetto { border-color: #6b5420; }
+#dlgMostro .scheda-oggetto .paragrafo { margin: 0 0 8px; }
+#dlgMostro .scheda-oggetto .riga-riga + .riga-riga { margin-top: 5px; }
+#dlgMostro .scheda-oggetto .riga-esito { padding-left: 14px; }
+#dlgMostro .scheda-oggetto .riga-tipo { margin-top: 6px; padding-top: 5px; border-top: 1px solid #6b5420; }
 #dlgMostro .scheda-oggetto .testata, #dlgMostro .scheda-oggetto .tratti span { background: #5c4718; }
 #dlgMostro .voce.evidenziata { background: #3a3220; outline: 1px solid #6b5420; border-radius: 3px; }
 

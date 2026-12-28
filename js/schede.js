@@ -106,3 +106,33 @@ export function dividiNome(nomeIntero) {
   }
   return { nome: nome.join(' · '), tratti };
 }
+
+// Simboli delle azioni al posto di [one-action], [reaction]…
+export const simboliAzioni = (testo) => (testo ?? '')
+  .replace(/\[([a-z-]+)\]/g, (m, k) => (AZIONI[k] ? ` ${AZIONI[k]} ` : m)).replace(/\s+/g, ' ').trim();
+
+const TIPO_OGGETTO = 'Tipo [^;.]{1,80}; (?:Livello \\d+(?: \\([^)]{1,20}\\))?(?:; )?)?(?:Prezzo [\\d.]+ m[oarp](?: \\+ [\\d.]+ m[oarp] per Volume)?)?';
+const INIZIO_FRASE = '(?<=^|[.;)] |[.;)])';
+const RIGA_OGGETTO = new RegExp([
+  `(?<tipo>(?<=^|\\s)(?=Tipo [^;.]{1,80}; (?:Livello|Prezzo) \\d)${TIPO_OGGETTO})`,
+  `(?<riga>(?<=^|\\s)(?:Requisiti di Fabbricazione|Intensificato \\([^)]{1,12}\\))|${INIZIO_FRASE}(?:Attivazione|Beneficio|Svantaggio|Fase \\d+)(?=\\s))`,
+  `(?<esito>${INIZIO_FRASE}(?:Successo Critico|Fallimento Critico|Successo|Fallimento)(?= [A-ZÀ-Ý]))`,
+  `(?<dentro>${INIZIO_FRASE}(?:Effetto|Frequenza|Innesco|Requisiti|Tiro Salvezza|Latenza|Durata Massima)(?= [\\p{L}\\d]))`,
+].join('|'), 'gu');
+
+// Paragrafo della scheda di un oggetto -> righe come in righeStat: una per ogni tipo/livello, attivazione, esito…
+// Le righe 'tipo' hanno in grassetto nome, livello e prezzo.
+export function righeOggetto(paragrafo) {
+  const t = simboliAzioni(paragrafo).replace(/ ([;,])/g, '$1');
+  const righe = [{ tipo: 'riga', parti: [] }];
+  const aggiungi = (s, grassetto) => { if (s) righe.at(-1).parti.push([s, grassetto]); };
+  let pos = 0;
+  for (const m of t.matchAll(RIGA_OGGETTO)) {
+    aggiungi(t.slice(pos, m.index), false);
+    if (!m.groups.dentro) righe.push({ tipo: m.groups.tipo ? 'tipo' : m.groups.esito ? 'esito' : 'riga', parti: [] });
+    aggiungi(m[0], true);
+    pos = m.index + m[0].length;
+  }
+  aggiungi(t.slice(pos), false);
+  return righe.filter((r) => r.parti.some(([s]) => s.trim()));
+}

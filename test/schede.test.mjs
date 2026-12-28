@@ -1,6 +1,6 @@
 // node test/schede.test.mjs
 import assert from 'node:assert/strict';
-import { righeStat, dividiNome } from '../js/schede.js';
+import { righeStat, righeOggetto, simboliAzioni, dividiNome } from '../js/schede.js';
 
 const testo = (r) => r.parti.map(([t]) => t).join('');
 const grassetti = (r) => r.parti.filter(([, b]) => b).map(([t]) => t.trim());
@@ -36,6 +36,17 @@ assert.deepEqual(dividiNome('MIMNIVIX · RAGNI DEI SOGNI (2)'), { nome: 'MIMNIVI
 assert.deepEqual(dividiNome('BELCORRA · UNICA'), { nome: 'BELCORRA', tratti: ['UNICA'] });
 assert.deepEqual(dividiNome('CULTISTA · NON COMUNE CM MEDIA GHOUL NON MORTO').tratti, ['NON COMUNE', 'CM', 'MEDIA', 'GHOUL', 'NON MORTO']);
 assert.deepEqual(righeStat('Morso Perverso [one-action]Requisiti Nella sua ultima azione').at(-1).parti.filter(([, b]) => b).map(([x]) => x), ['Morso Perverso ◆', 'Requisiti']);
+
+// Oggetti: ogni tipo/livello su una riga sua, con nome, livello e prezzo in grassetto
+{
+  const r = righeOggetto('Recuperi Punti Ferita. Tipo minore; Livello 1; Prezzo 4 mo Guarisce 1d8. Tipo inferiore ; Livello 3; Prezzo 1.200 mo + 14 mo per Volume; Requisiti di Fabbricazione Ferro.');
+  assert.deepEqual(r.map((x) => x.tipo), ['riga', 'tipo', 'tipo', 'riga']);
+  assert.deepEqual(r.slice(1).map((x) => grassetti(x)[0]), ['Tipo minore; Livello 1; Prezzo 4 mo',
+    'Tipo inferiore; Livello 3; Prezzo 1.200 mo + 14 mo per Volume', 'Requisiti di Fabbricazione']);
+  assert.equal(testo(r[1]).trim(), 'Tipo minore; Livello 1; Prezzo 4 mo Guarisce 1d8.');
+  assert.equal(righeOggetto('Tipo di Drago Arma a Soffio (TS). Un successo qualsiasi').length, 1);
+  assert.equal(simboliAzioni('[one-action] Interagire'), '◆ Interagire');
+}
 console.log('test schede: tutto ok');
 {
   const r = righeStat('Abilità Acrobazia +5, Furtività +5 PF 115; Immunità paura Risucchio Vischari recupera 20 PF (in caso di fallimento) Incantesimi Innati Divini CD 22, attacco +14');

@@ -24,7 +24,7 @@ import {
   piuRecentiPrima, dataLeggibile, oggi, AUTORE_PREDEFINITO,
 } from './diario.js';
 import { DURATA_PING, disegnaPing } from './ping.js';
-import { righeStat as righeScheda, dividiNome } from './schede.js';
+import { righeStat as righeScheda, righeOggetto, simboliAzioni, dividiNome } from './schede.js';
 import { assicuraSessione, spunta, conteggio, grassetti, STATI_QUEST, statoQuest, impostaQuest, appuntiQuest, scriviAppunti } from './sessione.js';
 import { aggiornaCalendario, daMostrare, chiudiAvviso, rinvia, fase, segni } from './quest.js';
 import { assicuraPorte, nuovaPorta, porteVisibili, disegnaPorta, trovaPorta, spostaPorta, spostaEstremo, togliPorta, aggancia } from './porte.js';
@@ -2887,8 +2887,9 @@ function apriSchedaCatalogo(o) {
       h('div', { className: 'testata' }, h('b', { textContent: s.nome.toUpperCase() })),
       s.tratti?.length ? h('div', { className: 'tratti' }, ...s.tratti.map((t) => h('span', { textContent: t }))) : null,
       h('div', { className: 'corpo' },
-        ...Object.entries(s.campi ?? {}).map(([k, v]) => h('p', {}, h('b', { textContent: `${k} ` }), v)),
-        ...(s.paragrafi ?? []).map((p) => h('p', { textContent: p }))),
+        ...Object.entries(s.campi ?? {}).map(([k, v]) => h('p', {}, h('b', { textContent: `${k} ` }), simboliAzioni(v))),
+        ...(s.paragrafi ?? []).map((p) => h('div', { className: 'paragrafo' }, ...righeOggetto(p).map((r) =>
+          h('div', { className: `riga-${r.tipo}` }, ...r.parti.map(([t, grassetto]) => (grassetto ? h('b', { textContent: t }) : t))))))),
       h('div', { className: 'fonte', textContent: s.fonte })));
   if (!$('dlgMostro').open) $('dlgMostro').showModal();
   corpo.scrollTop = 0;
