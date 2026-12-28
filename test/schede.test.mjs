@@ -33,6 +33,7 @@ const grassetti = (r) => r.parti.filter(([, b]) => b).map(([t]) => t.trim());
 // Nome: "SANGUE DI BELCORRA · COMPLESSO INFESTAZIONE" -> nome e tratti; un secondo nome resta nel nome
 assert.deepEqual(dividiNome('SANGUE DI BELCORRA · COMPLESSO INFESTAZIONE'), { nome: 'SANGUE DI BELCORRA', tratti: ['COMPLESSO', 'INFESTAZIONE'] });
 assert.deepEqual(dividiNome('MIMNIVIX · RAGNI DEI SOGNI (2)'), { nome: 'MIMNIVIX · RAGNI DEI SOGNI (2)', tratti: [] });
+assert.deepEqual(dividiNome('SIGNOR BECCO · UNICA LEGA ANIMA PRIVO DI INTELLETTO').tratti, ['UNICA', 'LEGA ANIMA', 'PRIVO DI INTELLETTO']);
 assert.deepEqual(dividiNome('BELCORRA · UNICA'), { nome: 'BELCORRA', tratti: ['UNICA'] });
 assert.deepEqual(dividiNome('CULTISTA · NON COMUNE CM MEDIA GHOUL NON MORTO').tratti, ['NON COMUNE', 'CM', 'MEDIA', 'GHOUL', 'NON MORTO']);
 assert.deepEqual(righeStat('Morso Perverso [one-action]Requisiti Nella sua ultima azione').at(-1).parti.filter(([, b]) => b).map(([x]) => x), ['Morso Perverso ◆', 'Requisiti']);

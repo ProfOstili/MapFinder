@@ -101,7 +101,7 @@ export function dividiNome(nomeIntero) {
   const parti = nomeIntero.split(' · ');
   const nome = [], tratti = [];
   for (const [i, p] of parti.entries()) {
-    if (i > 0 && !/[\d(]/.test(p) && SEGNO_TRATTI.test(p.trim())) tratti.push(...p.trim().match(/NON COMUNE|NON MORTO|\S+/g));
+    if (i > 0 && !/[\d(]/.test(p) && SEGNO_TRATTI.test(p.trim())) tratti.push(...p.trim().match(/NON COMUNE|NON MORTO|LEGA ANIMA|PRIVO DI INTELLETTO|\S+/g));
     else nome.push(p);
   }
   return { nome: nome.join(' · '), tratti };

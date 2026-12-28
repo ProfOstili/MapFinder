@@ -748,7 +748,7 @@ function apriOggetto(o, dove = null) {
       const evidenzia = o.variante && s === schede[0] ? `Tipo ${o.variante};` : null;
       corpo.append(h('div', { className: 'scheda-manuale scheda-oggetto' },
         h('div', { className: 'testata' }, h('b', { textContent: s.nome.toUpperCase() }), h('span', { textContent: s.grado })),
-        s.tratti?.length ? h('div', { className: 'tratti' }, ...s.tratti.map((t) => h('span', { textContent: t }))) : null,
+        rigaTratti(s.tratti),
         h('div', { className: 'corpo' }, ...righeStat(s.voci).map((el) => {
           if (evidenzia && el.textContent.includes(evidenzia)) el.classList.add('evidenziata');
           return el;
@@ -1009,7 +1009,7 @@ function apriMostro(scheda) {
   for (const v of voci) {
     corpo.append(h('div', { className: 'scheda-manuale' },
       h('div', { className: 'testata' }, h('b', { textContent: v.nome.toUpperCase() }), h('span', { textContent: v.grado })),
-      v.tratti?.length ? h('div', { className: 'tratti' }, ...v.tratti.map((t) => h('span', { textContent: t }))) : null,
+      rigaTratti(v.tratti),
       h('div', { className: 'corpo' }, ...righeStat(v.voci)),
       h('div', { className: 'fonte', textContent: v.fonte })));
   }
@@ -2885,7 +2885,7 @@ function apriSchedaCatalogo(o) {
     h('p', { className: 'nota', textContent: [o.prezzo, CATEGORIE.find((c) => c.id === o.categoria)?.nome].filter(Boolean).join(' · ') }),
     h('div', { className: 'scheda-manuale scheda-oggetto' },
       h('div', { className: 'testata' }, h('b', { textContent: s.nome.toUpperCase() })),
-      s.tratti?.length ? h('div', { className: 'tratti' }, ...s.tratti.map((t) => h('span', { textContent: t }))) : null,
+      rigaTratti(s.tratti),
       h('div', { className: 'corpo' },
         ...Object.entries(s.campi ?? {}).map(([k, v]) => h('p', {}, h('b', { textContent: `${k} ` }), simboliAzioni(v))),
         ...(s.paragrafi ?? []).map((p) => h('div', { className: 'paragrafo' }, ...righeOggetto(p).map((r) =>
@@ -3023,12 +3023,18 @@ function mostraInPagina(corpo, titolo) {
   const w = finestraSchede;
   if (!w) return false;   // finestre bloccate: si usa la finestra interna
   if (!w.document.getElementById('dlgMostro')) {
-    const css = document.querySelector('link[rel=stylesheet]').href;
-    w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Scheda</title><link rel="stylesheet" href="${css}">
-<style>html,body{height:auto;overflow:auto;display:block}body{padding:18px 24px}#dlgMostro{width:auto;max-width:860px;max-height:none;margin:0 auto;font-size:15px;line-height:1.5;border:0;position:static;display:block}</style>
+    w.document.write(`<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Scheda</title><style>html,body{height:auto;overflow:auto;display:block}body{padding:18px 24px}#dlgMostro{width:auto;max-width:860px;max-height:none;margin:0 auto;font-size:15px;line-height:1.5;border:0;position:static;display:block}</style>
 </head><body><div id="dlgMostro"></div></body></html>`);
     w.document.close();
   }
+  // Lo stile dell'app si copia dentro la pagina: collegandolo come file a volte non si caricava e la scheda usciva spoglia.
+  let stile = w.document.getElementById('stileApp');
+  if (!stile) {
+    stile = w.document.createElement('style');
+    stile.id = 'stileApp';
+    w.document.head.prepend(stile);
+  }
+  stile.textContent = [...document.styleSheets].flatMap((f) => [...f.cssRules]).map((x) => x.cssText).join('\n');
   const box = w.document.getElementById('dlgMostro');
   box.replaceChildren(...[...corpo.childNodes].map((n) => w.document.adoptNode(n)));
   w.document.title = titolo;
@@ -3043,6 +3049,12 @@ const CLASSE_TRATTO = (t) => (t === 'NON COMUNE' ? 't-non-comune' : /^RAR[AO]$/.
   : /^(LB|NB|CB|LN|N|CN|LM|NM|CM)$/.test(t) ? 't-allineamento'
     : /^(MINUSCOL|PICCOL|MEDI|GRANDE|ENORME|MASTODONTIC)/.test(t) ? 't-taglia' : '');
 
+// Etichette dei tratti; lo spazio tra l'una e l'altra le tiene separate anche copiando il testo.
+function rigaTratti(tratti, classe = () => '') {
+  if (!tratti?.length) return null;
+  return h('div', { className: 'tratti' }, ...tratti.flatMap((t) => [h('span', { className: classe(t), textContent: t }), ' ']));
+}
+
 // Scheda formattata come nel manuale: nome e grado, tratti colorati, una riga per sezione con i grassetti.
 function schedaAvventura(b, oggetti = [], onApri = null) {
   const { nome, tratti } = dividiNome(b.nome);
@@ -3052,7 +3064,7 @@ function schedaAvventura(b, oggetti = [], onApri = null) {
       onApri ? h('button', { className: 'nome-scheda', textContent: nome, title: 'Apri la scheda in una pagina a parte', onclick: onApri }) : h('b', { textContent: nome }),
       h('span', {}, b.grado ?? '', onApri ? h('button', { className: 'apri-mostro', textContent: completa ? '📘' : '↗',
         title: completa ? 'Scheda e statistiche complete dal manuale, in una pagina a parte' : 'Apri la scheda in una pagina a parte', onclick: onApri }) : null)),
-    tratti.length ? h('div', { className: 'tratti' }, ...tratti.map((t) => h('span', { className: CLASSE_TRATTO(t), textContent: t }))) : null,
+    rigaTratti(tratti, CLASSE_TRATTO),
     h('div', { className: 'corpo' }, ...righeScheda(b.testo).map((r) => (r.tipo === 'linea' ? h('hr')
       : h('div', { className: r.tipo === 'esito' ? 'esito-riga' : 'voce' },
         ...r.parti.map(([t, grassetto]) => (grassetto ? h('b', { textContent: t }) : collega(t, oggetti))))))));
