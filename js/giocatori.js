@@ -137,9 +137,12 @@ function disegnaPings(m, v, w, h, ora) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   pings = pings.filter((q) => {
+    if (q.inizio === null && ora - q.arrivo > 8000) return false;   // finestra rimasta ferma a lungo: ormai è vecchio
+    q.inizio ??= ora;   // parte dal primo fotogramma disegnato: con la TV lenta non scade prima di vedersi
     const p = m.transformPoint(new DOMPoint(q.x, q.y));
     const b = alBordo(p.x, p.y, w, h, unita * 1.5);
     const vivo = disegnaPing(ctx, b.x, b.y, ora - q.inizio, unita);
+    if (vivo && !q.visto) { q.visto = true; canale.postMessage({ tipo: 'ping-visto', id: q.id }); }
     if (vivo && b.angolo !== null) disegnaFreccia(ctx, b.x, b.y, b.angolo, unita);
     return vivo;
   });
@@ -541,7 +544,10 @@ canale.onmessage = (e) => {
   const m = e.data;
   if (m?.tipo === 'scena') ricevi(m);
   if (m?.tipo === 'tempo') { tempo = m.tempo; pianifica(); }
-  if (m?.tipo === 'ping' && m.mappa === scena?.def?.id) { pings.push({ x: m.x, y: m.y, inizio: performance.now() }); pianifica(); }
+  if (m?.tipo === 'ping') {
+    if (m.mappa === scena?.def?.id) { pings.push({ id: m.id, x: m.x, y: m.y, arrivo: performance.now(), inizio: null }); pianifica(); }
+    else canale.postMessage({ tipo: 'ping-visto', id: m.id, altraMappa: true });   // il master rimanda la scena
+  }
   if (m?.tipo === 'iniziativa') { iniziativa = m.iniziativa; pianifica(); }
   if (m?.tipo === 'negozio') { negozio = m.negozio; pianifica(); }
   if (m?.tipo === 'chi-ce') inviaDimensioni();

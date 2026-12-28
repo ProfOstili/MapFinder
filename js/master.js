@@ -169,6 +169,11 @@ function datiCartiglio() {
 canale.onmessage = (e) => {
   const m = e.data;
   if (m?.tipo === 'ciao') { inviaScena(true); inviaNegozio(); inviaIniziativa(); }
+  if (m?.tipo === 'ping-visto' && m.id === attesaPing?.id) {
+    clearTimeout(attesaPing.timer);
+    attesaPing = null;
+    if (m.altraMappa) { inviaScena(true); avviso("La TV mostrava un'altra mappa: ora è aggiornata, rifai il ping", true, 6000); }
+  }
   if (m?.tipo === 'dimensioni') {
     const g = app.giocatori;
     const nuovo = !g || g.larghezza !== m.larghezza || g.altezza !== m.altezza || g.dpr !== m.dpr
@@ -399,10 +404,21 @@ function disegna() {
   }
 }
 
+let attesaPing = null;   // { id, timer }: ping non ancora confermato dalla TV
 // Indica un punto ai giocatori: cerchi che pulsano sulla TV e sulla mappa del master.
 function ping([x, y]) {
   app.pings = [...(app.pings ?? []), { x, y, inizio: performance.now() }];
-  canale.postMessage({ tipo: 'ping', mappa: app.def.id, x, y });
+  const id = `${Date.now()}-${Math.random()}`;
+  canale.postMessage({ tipo: 'ping', id, mappa: app.def.id, x, y });
+  // La TV conferma quando l'ha disegnato: se non lo fa, il master sa perché i giocatori non lo vedono.
+  clearTimeout(attesaPing?.timer);
+  attesaPing = { id, timer: setTimeout(() => {
+    attesaPing = null;
+    const collegata = app.giocatori && Date.now() - app.giocatori.visto < 8000;
+    avviso(collegata
+      ? 'La finestra dei giocatori non ha mostrato il ping: ricaricala con F5 (o premi "Finestra giocatori")'
+      : 'I giocatori non vedono il ping: la loro finestra non è collegata. Premi "Finestra giocatori"', true, 9000);
+  }, 2500) };
   armaPing(false);
   ridisegna();
 }
