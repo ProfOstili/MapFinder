@@ -4,7 +4,7 @@ import './installa.js';
 
 import { CONFIG } from './config.js';
 import { immagineDaBlob } from './dati.js';
-import { disegnaPing } from './ping.js';
+import { disegnaPing, alBordo, disegnaFreccia } from './ping.js';
 import { disegnaPorta } from './porte.js';
 import { creaTelaNebbia, calcolaNebbia, disegnaToppe, riquadroEsplorato, PX_PER_QUADRETTO_NEBBIA } from './nebbia.js';
 import { pxPerQuadretto } from './calibrazione.js';
@@ -117,26 +117,33 @@ function disegna(ora) {
   for (const porta of scena.porte ?? []) disegnaPorta(ctx, porta, { alone: Math.max(6, 0.35 * v.scala) });
   disegnaLuoghi(v, w, h);
   disegnaIconeNote(v, w, h);
-  if (pings.length) {
-    const m = ctx.getTransform();
-    const dpr = window.devicePixelRatio || 1;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    pings = pings.filter((q) => {
-      const p = m.transformPoint(new DOMPoint(q.x, q.y));
-      return disegnaPing(ctx, p.x, p.y, ora - q.inizio, Math.max(30 * dpr, 1.6 * v.scala));
-    });
-    ctx.setTransform(m);
-  }
+  const trasfMappa = ctx.getTransform();
   const fondoOra = tempo?.mostra ? disegnaFascia(w, h) : 0;
   const tc = (ora - inizioCartiglio) / DURATA_CARTIGLIO;
   if (scena.cartiglio) disegnaCartiglio(w, h, Math.min(1, Math.max(0, tc)));
   if (iniziativa) disegnaIniziativa(w, h, fondoOra);
+  if (pings.length) disegnaPings(trasfMappa, v, w, h, ora);   // sopra i riquadri, che altrimenti li coprirebbero
   if (negozio?.aperto) disegnaNegozio(w, h);
 
   if (scena.mostraCalibrazione) disegnaQuadratoProva(w, h);
 
   const inMovimento = ora - inizioMovimento < DURATA_MOVIMENTO;
   if (inMovimento || (nebbiaVecchia && td < 1) || (scena.cartiglio && tc < 1) || pings.length) pianifica();
+}
+
+// Punti indicati dal master; quelli fuori dall'inquadratura compaiono sul bordo con una freccia.
+function disegnaPings(m, v, w, h, ora) {
+  const unita = Math.max(30 * (window.devicePixelRatio || 1), 1.6 * v.scala);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  pings = pings.filter((q) => {
+    const p = m.transformPoint(new DOMPoint(q.x, q.y));
+    const b = alBordo(p.x, p.y, w, h, unita * 1.5);
+    const vivo = disegnaPing(ctx, b.x, b.y, ora - q.inizio, unita);
+    if (vivo && b.angolo !== null) disegnaFreccia(ctx, b.x, b.y, b.angolo, unita);
+    return vivo;
+  });
+  ctx.restore();
 }
 
 // Luoghi (mappe di città) già mostrati dal master: bollino col numero e nome sopra.
